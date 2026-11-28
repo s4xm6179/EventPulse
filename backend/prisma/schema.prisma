@@ -1,0 +1,219 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  EVENT_ORGANIZER
+  UNIVERSITY_ADMIN
+  SUPER_ADMIN
+}
+
+enum EventCategory {
+  ALL
+  TECHNOLOGY
+  WORKSHOP
+  CULTURAL
+  MUSIC
+  SPORTS
+  BUSINESS
+  GAMING
+  ACADEMIC
+  CAREER
+  COMMUNITY
+  OTHER
+}
+
+enum EventVisibility {
+  COLLEGE_ONLY
+  INTER_UNIVERSITY
+  PUBLIC
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  CANCELLED
+  WAITLISTED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model University {
+  id                      String                        @id @default(uuid())
+  name                    String                        @unique
+  domain                  String?                       @unique
+  logoUrl                 String?
+  isVerified              Boolean                       @default(false)
+  createdAt               DateTime                      @default(now())
+  updatedAt               DateTime                      @updatedAt
+
+  users                   User[]
+  events                  Event[]
+  participatingInEvents   EventParticipatingUniversity[]
+
+  @@map("universities")
+}
+
+model User {
+  id                String       @id @default(uuid())
+  email             String       @unique
+  passwordHash      String
+  fullName          String
+  universityId      String?
+  department        String?
+  role              Role         @default(STUDENT)
+  avatarUrl         String?
+  isEmailVerified   Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  university        University?  @relation(fields: [universityId], references: [id], onDelete: SetNull)
+
+  eventsCreated     Event[]              @relation("OrganizerEvents")
+  registrations     EventRegistration[]
+  savedEvents       SavedEvent[]
+  notifications     Notification[]
+  universityRequests UniversityRequest[]
+  refreshTokens     RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Event {
+  id                   String                        @id @default(uuid())
+  title                String
+  description          String
+  posterUrl            String
+  category             EventCategory                 @default(OTHER)
+  organizerId          String
+  universityId         String
+  venue                String
+  latitude             Float?
+  longitude            Float?
+  startTime            DateTime
+  endTime              DateTime
+  registrationDeadline DateTime?
+  capacity             Int?
+  registrationCount    Int                           @default(0)
+  price                Float                         @default(0.0)
+  currency             String                        @default("INR")
+  visibility           EventVisibility               @default(COLLEGE_ONLY)
+  status               EventStatus                   @default(PENDING_APPROVAL)
+  isFeatured           Boolean                       @default(false)
+  requirements         String[]                      @default([])
+  rules                String                        @default("")
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+
+  organizer            User                          @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+  university           University                    @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  participatingUnis    EventParticipatingUniversity[]
+  registrations        EventRegistration[]
+  savedByUsers         SavedEvent[]
+  notifications        Notification[]
+
+  @@index([universityId, startTime])
+  @@index([category, status])
+  @@map("events")
+}
+
+model EventParticipatingUniversity {
+  eventId      String
+  universityId String
+
+  event        Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, universityId])
+  @@map("event_participating_universities")
+}
+
+model EventRegistration {
+  id           String             @id @default(uuid())
+  eventId      String
+  userId       String
+  ticketCode   String             @unique
+  status       RegistrationStatus @default(CONFIRMED)
+  checkedIn    Boolean            @default(false)
+  checkedInAt  DateTime?
+  registeredAt DateTime           @default(now())
+
+  event        Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId, status])
+  @@map("event_registrations")
+}
+
+model SavedEvent {
+  userId    String
+  eventId   String
+  savedAt   DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+  @@map("saved_events")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("GENERAL")
+  eventId   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model UniversityRequest {
+  id             String        @id @default(uuid())
+  requestedBy    String
+  universityName String
+  domain         String?
+  status         RequestStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+
+  user           User          @relation(fields: [requestedBy], references: [id], onDelete: Cascade)
+
+  @@map("university_requests")
+}
