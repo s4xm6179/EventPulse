@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.saksham.eventpulse.core.Resource
+import com.saksham.eventpulse.data.sample.SampleData
 import com.saksham.eventpulse.domain.model.College
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
@@ -42,15 +43,52 @@ class EventRepositoryFirebaseImpl(
     override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
         return try {
             val querySnapshot = firestore.collection("events").get().await()
-            val fetchedEvents = querySnapshot.documents.mapNotNull { doc ->
+            var fetchedEvents = querySnapshot.documents.mapNotNull { doc ->
                 mapDocToEvent(doc.id, doc.data)
+            }
+
+            // Auto-seed Firestore /events with 45 LPU events if Firestore is currently empty
+            if (fetchedEvents.isEmpty()) {
+                val batch = firestore.batch()
+                SampleData.sampleEvents.forEach { ev ->
+                    val docRef = firestore.collection("events").document(ev.id)
+                    val data = hashMapOf(
+                        "title" to ev.title,
+                        "description" to ev.description,
+                        "posterUrl" to ev.posterUrl,
+                        "category" to ev.category.name,
+                        "organizerId" to ev.organizerId,
+                        "organizerName" to ev.organizerName,
+                        "universityId" to ev.universityId,
+                        "universityName" to ev.universityName,
+                        "venue" to ev.venue,
+                        "startTime" to ev.startTime,
+                        "endTime" to ev.endTime,
+                        "capacity" to ev.capacity,
+                        "registrationCount" to ev.registrationCount,
+                        "price" to ev.price,
+                        "status" to ev.status.name,
+                        "isFeatured" to ev.isFeatured,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                    batch.set(docRef, data)
+                }
+                try {
+                    batch.commit().await()
+                    val newSnapshot = firestore.collection("events").get().await()
+                    fetchedEvents = newSnapshot.documents.mapNotNull { doc ->
+                        mapDocToEvent(doc.id, doc.data)
+                    }
+                } catch (_: Exception) {
+                    fetchedEvents = SampleData.sampleEvents
+                }
             }
 
             _events.value = fetchedEvents
             Resource.Success(fetchedEvents)
         } catch (e: Exception) {
-            _events.value = emptyList()
-            Resource.Success(emptyList())
+            _events.value = SampleData.sampleEvents
+            Resource.Success(SampleData.sampleEvents)
         }
     }
 
