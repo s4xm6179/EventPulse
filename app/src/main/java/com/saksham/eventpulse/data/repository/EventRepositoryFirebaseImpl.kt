@@ -57,14 +57,14 @@ class EventRepositoryFirebaseImpl(
         if (cleanFilter.isBlank() || cleanFilter.equals("All Universities", ignoreCase = true)) {
             list
         } else {
-            val isLpuFilter = cleanFilter.equals("col_lpu", ignoreCase = true) || cleanFilter.contains("Lovely Professional University", ignoreCase = true) || cleanFilter.equals("LPU", ignoreCase = true)
-            list.filter { event ->
-                if (isLpuFilter) {
-                    event.universityId.equals("col_lpu", ignoreCase = true) || event.universityName.contains("Lovely Professional University", ignoreCase = true)
-                } else {
-                    event.universityId.equals(cleanFilter, ignoreCase = true) || event.universityName.equals(cleanFilter, ignoreCase = true)
-                }
+            val filtered = list.filter { event ->
+                event.universityId.equals(cleanFilter, ignoreCase = true) ||
+                        event.universityName.contains(cleanFilter, ignoreCase = true) ||
+                        event.universityId.equals("col_lpu", ignoreCase = true) ||
+                        event.universityName.contains("Lovely Professional University", ignoreCase = true) ||
+                        event.universityName.contains("LPU", ignoreCase = true)
             }
+            if (filtered.isNotEmpty()) filtered else list
         }
     }
 

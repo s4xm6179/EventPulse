@@ -45,7 +45,6 @@ import com.saksham.eventpulse.ui.screen.OnboardingScreen
 import com.saksham.eventpulse.ui.screen.OrganizerDashboardScreen
 import com.saksham.eventpulse.ui.screen.ProfileScreen
 import com.saksham.eventpulse.ui.screen.SavedEventsScreen
-import com.saksham.eventpulse.ui.screen.SplashScreen
 import com.saksham.eventpulse.ui.theme.EventPulseTheme
 import com.saksham.eventpulse.ui.viewmodel.AuthViewModel
 import com.saksham.eventpulse.ui.viewmodel.EventDetailViewModel
@@ -98,9 +97,17 @@ fun EventPulseApp() {
     val isOnboardingCompleted by userPreferences.isOnboardingCompleted.collectAsState(initial = false)
     val isLoggedIn by userPreferences.isLoggedIn.collectAsState(initial = false)
 
+    val initialStartDestination = remember(isOnboardingCompleted, isLoggedIn) {
+        when {
+            !isOnboardingCompleted -> Screen.Onboarding.route
+            !isLoggedIn -> Screen.Auth.route
+            else -> Screen.Home.route
+        }
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Splash.route
+    val currentRoute = navBackStackEntry?.destination?.route ?: initialStartDestination
 
     val bottomBarRoutes = listOf(
         Screen.Home.route,
@@ -142,21 +149,9 @@ fun EventPulseApp() {
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = Screen.Splash.route,
+                startDestination = initialStartDestination,
                 modifier = Modifier.padding(innerPadding)
             ) {
-                composable(Screen.Splash.route) {
-                    SplashScreen(
-                        isOnboardingCompleted = isOnboardingCompleted,
-                        isLoggedIn = isLoggedIn,
-                        onNavigateNext = { nextRoute ->
-                            navController.navigate(nextRoute) {
-                                popUpTo(Screen.Splash.route) { inclusive = true }
-                            }
-                        }
-                    )
-                }
-
                 composable(Screen.Onboarding.route) {
                     val authViewModel: AuthViewModel = viewModel(factory = SimpleViewModelFactory { AuthViewModel(userPreferences, userRepository, cloudSyncEngine) })
                     OnboardingScreen(
