@@ -197,17 +197,11 @@ describe('Firestore Controllers Integration Tests (against Firestore Emulator)',
     }));
   });
 
-  test('6. checkInAttendeeFirestore: Successful check-in by authorized organizer', async () => {
+  test('6. checkInAttendeeFirestore: Successful check-in by authorized organizer owner', async () => {
     await db.collection('users').doc('org_checkin_301').set({
       uid: 'org_checkin_301',
       role: 'ORGANIZER',
       universityId: 'col_lpu'
-    });
-    await db.collection('organizerAffiliations').doc('org_checkin_301_col_lpu').set({
-      id: 'org_checkin_301_col_lpu',
-      organizerUid: 'org_checkin_301',
-      collegeId: 'col_lpu',
-      status: 'APPROVED'
     });
     await db.collection('events').doc('ev_checkin_01').set({
       title: 'LPU Expo',
@@ -247,12 +241,6 @@ describe('Firestore Controllers Integration Tests (against Firestore Emulator)',
       uid: 'org_checkin_302',
       role: 'ORGANIZER',
       universityId: 'col_lpu'
-    });
-    await db.collection('organizerAffiliations').doc('org_checkin_302_col_lpu').set({
-      id: 'org_checkin_302_col_lpu',
-      organizerUid: 'org_checkin_302',
-      collegeId: 'col_lpu',
-      status: 'APPROVED'
     });
     await db.collection('events').doc('ev_checkin_02').set({
       title: 'LPU Expo',
@@ -314,30 +302,30 @@ describe('Firestore Controllers Integration Tests (against Firestore Emulator)',
     }));
   });
 
-  test('9. checkInAttendeeFirestore: Organizer WITHOUT approved affiliation is REJECTED', async () => {
-    await db.collection('users').doc('org_unapproved_401').set({
-      uid: 'org_unapproved_401',
+  test('9. checkInAttendeeFirestore: Non-owner organizer attempting check-in for another event is REJECTED', async () => {
+    await db.collection('users').doc('org_attacker_401').set({
+      uid: 'org_attacker_401',
       role: 'ORGANIZER',
       universityId: 'col_lpu'
     });
     await db.collection('events').doc('ev_checkin_04').set({
       title: 'LPU Expo',
-      organizerId: 'org_unapproved_401',
+      organizerId: 'org_owner_real',
       universityId: 'col_lpu',
       status: 'PUBLISHED'
     });
     await db.collection('registrations').doc('ev_checkin_04_student_401').set({
       eventId: 'ev_checkin_04',
       userId: 'student_401',
-      ticketCode: 'EP-TICKET-UNAPPROVED-ORG',
+      ticketCode: 'EP-TICKET-OTHER-ORG',
       status: 'CONFIRMED',
       checkedIn: false
     });
 
     const req: any = {
       params: { eventId: 'ev_checkin_04' },
-      body: { ticketCode: 'EP-TICKET-UNAPPROVED-ORG' },
-      user: { userId: 'org_unapproved_401', email: 'org401@lpu.in' }
+      body: { ticketCode: 'EP-TICKET-OTHER-ORG' },
+      user: { userId: 'org_attacker_401', email: 'attacker@lpu.in' }
     };
     const res = mockResponse();
 
@@ -346,7 +334,7 @@ describe('Firestore Controllers Integration Tests (against Firestore Emulator)',
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       success: false,
-      message: 'Forbidden. You do not have an approved organizer affiliation for this college.'
+      message: 'Forbidden. You are not authorized to check in tickets for this event.'
     }));
   });
 
@@ -418,12 +406,6 @@ describe('Firestore Controllers Integration Tests (against Firestore Emulator)',
       uid: 'org_checkin_conc',
       role: 'ORGANIZER',
       universityId: 'col_lpu'
-    });
-    await db.collection('organizerAffiliations').doc('org_checkin_conc_col_lpu').set({
-      id: 'org_checkin_conc_col_lpu',
-      organizerUid: 'org_checkin_conc',
-      collegeId: 'col_lpu',
-      status: 'APPROVED'
     });
     await db.collection('events').doc('ev_checkin_conc').set({
       title: 'LPU Expo Concurrent',

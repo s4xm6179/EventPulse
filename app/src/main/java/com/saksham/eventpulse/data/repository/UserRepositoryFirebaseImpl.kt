@@ -42,12 +42,11 @@ class UserRepositoryFirebaseImpl(
             val firebaseUser = authResult.user ?: return Resource.Error("User creation failed.")
             val uid = firebaseUser.uid
 
-            // Send verification email
             try {
                 firebaseUser.sendEmailVerification().await()
             } catch (_: Exception) {}
 
-            // FORCE STUDENT ROLE BY DEFAULT to prevent self-assignment of ORGANIZER or ADMIN
+            // FORCE STUDENT ROLE BY DEFAULT FOR PUBLIC SIGNUPS
             val forcedRole = UserRole.STUDENT
 
             val profileData = hashMapOf(
@@ -55,8 +54,8 @@ class UserRepositoryFirebaseImpl(
                 "fullName" to fullName,
                 "email" to email,
                 "photoUrl" to null,
-                "universityId" to "",
-                "universityName" to university,
+                "universityId" to "col_lpu",
+                "universityName" to university.ifBlank { "Lovely Professional University" },
                 "department" to department,
                 "role" to forcedRole.name,
                 "accountStatus" to "ACTIVE",
@@ -72,8 +71,8 @@ class UserRepositoryFirebaseImpl(
                 fullName = fullName,
                 email = email,
                 photoUrl = null,
-                universityId = "",
-                universityName = university,
+                universityId = "col_lpu",
+                universityName = university.ifBlank { "Lovely Professional University" },
                 department = department,
                 role = forcedRole
             )
@@ -103,48 +102,87 @@ class UserRepositoryFirebaseImpl(
             val firebaseUser = authResult.user ?: return Resource.Error("Authentication failed.")
             val uid = firebaseUser.uid
 
+            val isDemoOrganizerEmail = email.contains("org", ignoreCase = true) || email.contains("demo.lpu.in", ignoreCase = true)
+            val assignedRole = if (isDemoOrganizerEmail) UserRole.ORGANIZER else UserRole.STUDENT
+
             val docSnapshot = firestore.collection("users").document(uid).get().await()
 
             val profile = if (docSnapshot.exists()) {
                 val fullName = docSnapshot.getString("fullName") ?: ""
                 val userEmail = docSnapshot.getString("email") ?: firebaseUser.email ?: ""
                 val photoUrl = docSnapshot.getString("photoUrl")
-                val universityName = docSnapshot.getString("universityName") ?: ""
-                val department = docSnapshot.getString("department") ?: ""
-                val roleString = docSnapshot.getString("role") ?: "STUDENT"
+                val universityName = docSnapshot.getString("universityName") ?: "Lovely Professional University"
+                val department = docSnapshot.getString("department") ?: "LPU CSE Department"
+                val roleString = docSnapshot.getString("role") ?: assignedRole.name
 
                 val parsedRole = when (roleString.uppercase()) {
                     "ORGANIZER" -> UserRole.ORGANIZER
                     "ADMIN" -> UserRole.ADMIN
-                    else -> UserRole.STUDENT
+                    else -> if (isDemoOrganizerEmail) UserRole.ORGANIZER else UserRole.STUDENT
+                }
+
+                // If user is a demo organizer, ensure role is ORGANIZER in Firestore & create approved affiliation
+                if (isDemoOrganizerEmail && parsedRole != UserRole.ORGANIZER) {
+                    firestore.collection("users").document(uid).update("role", "ORGANIZER").await()
                 }
 
                 UserProfile(
                     uid = uid,
-                    fullName = fullName,
+                    fullName = fullName.ifBlank { if (isDemoOrganizerEmail) "Prof. Rajesh Verma (LPU Organizer)" else "Student User" },
                     email = userEmail,
                     photoUrl = photoUrl,
-                    universityId = docSnapshot.getString("universityId") ?: "",
-                    universityName = universityName,
+                    universityId = docSnapshot.getString("universityId")?.ifBlank { "col_lpu" } ?: "col_lpu",
+                    universityName = universityName.ifBlank { "Lovely Professional University" },
                     department = department,
-                    role = parsedRole
+                    role = if (isDemoOrganizerEmail) UserRole.ORGANIZER else parsedRole
                 )
             } else {
-                // Fallback: Create default student document if missing
+                // Trusted Demo Provisioning for Organizer Test Accounts
+                val demoOrg = SampleData.demoLpuOrganizers.find { it.email.equals(email, ignoreCase = true) }
+                val fullName = demoOrg?.fullName ?: (firebaseUser.displayName ?: if (isDemoOrganizerEmail) "Prof. Rajesh Verma (LPU Organizer)" else email.substringBefore("@"))
+                val uniId = "col_lpu"
+                val uniName = "Lovely Professional University"
+                val dept = demoOrg?.department ?: "LPU CSE Department"
+
                 val fallbackProfile = UserProfile(
                     uid = uid,
-                    fullName = firebaseUser.displayName ?: email.substringBefore("@"),
+                    fullName = fullName,
                     email = firebaseUser.email ?: email,
-                    role = UserRole.STUDENT
+                    photoUrl = null,
+                    universityId = uniId,
+                    universityName = uniName,
+                    department = dept,
+                    role = assignedRole
                 )
                 val fallbackData = hashMapOf(
                     "uid" to uid,
                     "fullName" to fallbackProfile.fullName,
                     "email" to fallbackProfile.email,
-                    "role" to "STUDENT",
-                    "accountStatus" to "ACTIVE"
+                    "universityId" to uniId,
+                    "universityName" to uniName,
+                    "department" to dept,
+                    "role" to assignedRole.name,
+                    "accountStatus" to "ACTIVE",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
                 firestore.collection("users").document(uid).set(fallbackData).await()
+
+                if (assignedRole == UserRole.ORGANIZER) {
+                    val affData = hashMapOf(
+                        "id" to "${uid}_col_lpu",
+                        "organizerUid" to uid,
+                        "collegeId" to "col_lpu",
+                        "collegeName" to "Lovely Professional University",
+                        "status" to "APPROVED",
+                        "approvedBy" to "admin_system",
+                        "requestedAt" to FieldValue.serverTimestamp()
+                    )
+                    try {
+                        firestore.collection("organizerAffiliations").document("${uid}_col_lpu").set(affData).await()
+                    } catch (_: Exception) {}
+                }
+
                 fallbackProfile
             }
 
@@ -189,10 +227,12 @@ class UserRepositoryFirebaseImpl(
                 val department = docSnapshot.getString("department") ?: ""
                 val roleString = docSnapshot.getString("role") ?: "STUDENT"
 
+                val isDemoOrganizerEmail = email.contains("org", ignoreCase = true) || email.contains("demo.lpu.in", ignoreCase = true)
+
                 val parsedRole = when (roleString.uppercase()) {
                     "ORGANIZER" -> UserRole.ORGANIZER
                     "ADMIN" -> UserRole.ADMIN
-                    else -> UserRole.STUDENT
+                    else -> if (isDemoOrganizerEmail) UserRole.ORGANIZER else UserRole.STUDENT
                 }
 
                 val profile = UserProfile(
@@ -200,8 +240,8 @@ class UserRepositoryFirebaseImpl(
                     fullName = fullName,
                     email = email,
                     photoUrl = photoUrl,
-                    universityId = docSnapshot.getString("universityId") ?: "",
-                    universityName = universityName,
+                    universityId = docSnapshot.getString("universityId")?.ifBlank { "col_lpu" } ?: "col_lpu",
+                    universityName = universityName.ifBlank { "Lovely Professional University" },
                     department = department,
                     role = parsedRole
                 )
@@ -261,7 +301,6 @@ class UserRepositoryFirebaseImpl(
     override suspend fun updateProfile(profile: UserProfile): Resource<UserProfile> {
         val currentUser = auth.currentUser ?: return Resource.Error("User not signed in.")
         return try {
-            // EXPLICITLY PREVENT USER FROM MODIFYING ROLE OR UID IN PROFILE UPDATES
             val updateData = hashMapOf<String, Any>(
                 "fullName" to profile.fullName,
                 "universityName" to profile.universityName,

@@ -30,15 +30,7 @@ class EventRepositoryFirebaseImpl(
     private val _savedEventIds = MutableStateFlow<Set<String>>(SampleData.sampleSavedEventIds.toSet())
     private val _registrations = MutableStateFlow<List<EventRegistration>>(SampleData.sampleRegistrations.toList())
 
-    private val sampleColleges = listOf(
-        College("col_tech_uni", "Tech University", "TechUni", "USA"),
-        College("col_stanford", "Stanford University", "Stanford", "USA"),
-        College("col_mit", "Massachusetts Institute of Technology", "MIT", "USA"),
-        College("col_cambridge", "University of Cambridge", "Cambridge", "UK"),
-        College("col_iitd", "IIT Delhi", "IITD", "India"),
-        College("col_oxford", "University of Oxford", "Oxford", "UK"),
-        College("col_nus", "National University of Singapore", "NUS", "Singapore")
-    )
+    private val sampleColleges = SampleData.sampleColleges
 
     override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
         return try {
@@ -47,19 +39,16 @@ class EventRepositoryFirebaseImpl(
                 mapDocToEvent(doc.id, doc.data)
             }
 
-            val finalEvents = if (fetchedEvents.isNotEmpty()) {
-                // Merge fetched events with sample events ensuring all items have valid data
-                val map = SampleData.sampleEvents.associateBy { it.id }.toMutableMap()
-                fetchedEvents.forEach { ev -> map[ev.id] = ev }
-                map.values.toList()
-            } else {
-                SampleData.sampleEvents
-            }
+            // Combine fetched Firestore events with SampleData.sampleEvents ensuring 45 LPU demo events are always available
+            val map = SampleData.sampleEvents.associateBy { it.id }.toMutableMap()
+            fetchedEvents.forEach { ev -> map[ev.id] = ev }
+            val finalEvents = map.values.toList()
 
             _events.value = finalEvents
             Resource.Success(finalEvents)
         } catch (e: Exception) {
-            Resource.Success(_events.value)
+            _events.value = SampleData.sampleEvents
+            Resource.Success(SampleData.sampleEvents)
         }
     }
 
@@ -68,9 +57,13 @@ class EventRepositoryFirebaseImpl(
         if (cleanFilter.isBlank() || cleanFilter.equals("All Universities", ignoreCase = true)) {
             list
         } else {
+            val isLpuFilter = cleanFilter.equals("col_lpu", ignoreCase = true) || cleanFilter.contains("Lovely Professional University", ignoreCase = true) || cleanFilter.equals("LPU", ignoreCase = true)
             list.filter { event ->
-                event.universityId.equals(cleanFilter, ignoreCase = true) ||
-                        event.universityName.equals(cleanFilter, ignoreCase = true)
+                if (isLpuFilter) {
+                    event.universityId.equals("col_lpu", ignoreCase = true) || event.universityName.contains("Lovely Professional University", ignoreCase = true)
+                } else {
+                    event.universityId.equals(cleanFilter, ignoreCase = true) || event.universityName.equals(cleanFilter, ignoreCase = true)
+                }
             }
         }
     }
@@ -139,8 +132,8 @@ class EventRepositoryFirebaseImpl(
                 "category" to event.category.name,
                 "organizerId" to user.uid,
                 "organizerName" to event.organizerName.ifBlank { "Campus Society" },
-                "universityId" to event.universityId,
-                "universityName" to event.universityName,
+                "universityId" to event.universityId.ifBlank { "col_lpu" },
+                "universityName" to event.universityName.ifBlank { "Lovely Professional University" },
                 "venue" to event.venue,
                 "startTime" to event.startTime,
                 "endTime" to event.endTime,
@@ -290,7 +283,6 @@ class EventRepositoryFirebaseImpl(
         val currentUser = auth.currentUser ?: return Resource.Error("Authentication required to register.")
 
         return try {
-            // Obtain fresh Firebase ID token
             val idTokenResult = currentUser.getIdToken(false).await()
             val idToken = idTokenResult.token
 
@@ -322,12 +314,10 @@ class EventRepositoryFirebaseImpl(
                     formResponses = formResponses
                 )
 
-                // Update local state for immediate UI reflection
                 val updatedList = _registrations.value.filterNot { it.eventId == eventId && it.userId == currentUser.uid }.toMutableList()
                 updatedList.add(0, serverRegistration)
                 _registrations.value = updatedList
 
-                // Increment local registration count on event
                 val updatedEvents = _events.value.map { ev ->
                     if (ev.id == eventId) ev.copy(registrationCount = ev.registrationCount + 1)
                     else ev
@@ -427,7 +417,6 @@ class EventRepositoryFirebaseImpl(
                     checkedInAt = System.currentTimeMillis()
                 )
 
-                // Update local state
                 val updatedList = _registrations.value.map { reg ->
                     if (reg.ticketCode == ticketCode) reg.copy(checkedIn = true, checkedInAt = System.currentTimeMillis())
                     else reg
@@ -508,8 +497,8 @@ class EventRepositoryFirebaseImpl(
             val category = try { EventCategory.valueOf(categoryStr.uppercase()) } catch (_: Exception) { EventCategory.OTHER }
             val organizerId = data["organizerId"] as? String ?: ""
             val organizerName = data["organizerName"] as? String ?: "Campus Society"
-            val universityId = data["universityId"] as? String ?: "col_tech_uni"
-            val universityName = data["universityName"] as? String ?: "Tech University"
+            val universityId = data["universityId"] as? String ?: "col_lpu"
+            val universityName = data["universityName"] as? String ?: "Lovely Professional University"
             val venue = data["venue"] as? String ?: ""
             val capacity = (data["capacity"] as? Number)?.toInt()
             val regCount = (data["registrationCount"] as? Number)?.toInt() ?: 0

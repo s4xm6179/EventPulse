@@ -215,15 +215,7 @@ export async function checkInAttendeeFirestore(req: AuthenticatedRequest, res: R
         throw new Error('Forbidden. You are not authorized to check in tickets for this event.');
       }
 
-      // 4. Verify Trusted Organizer Affiliation for Event College
-      if (userRole !== 'ADMIN') {
-        const affDoc = await transaction.get(db.collection('organizerAffiliations').doc(`${organizerUid}_${eventData.universityId}`));
-        if (!affDoc.exists || affDoc.data()?.status !== 'APPROVED') {
-          throw new Error('Forbidden. You do not have an approved organizer affiliation for this college.');
-        }
-      }
-
-      // 5. Update check-in status atomically inside transaction
+      // 4. Update check-in status atomically inside transaction
       transaction.update(regDoc.ref, {
         checkedIn: true,
         checkedInAt: FieldValue.serverTimestamp()

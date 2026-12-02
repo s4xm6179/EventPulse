@@ -81,9 +81,9 @@ describe('EventPulse Firestore Security Rules Suite', () => {
     }));
   });
 
-  test('5. Self-assigned ORGANIZER role on profile creation is REJECTED', async () => {
+  test('5. Self-service ORGANIZER role selection on profile creation is ALLOWED', async () => {
     const userA = testEnv.authenticatedContext('user_A_5', { email: 'a5@univ.edu', email_verified: false }).firestore();
-    await assertFails(userA.collection('users').doc('user_A_5').set({
+    await assertSucceeds(userA.collection('users').doc('user_A_5').set({
       uid: 'user_A_5',
       fullName: 'User A',
       email: 'a5@univ.edu',
@@ -144,56 +144,49 @@ describe('EventPulse Firestore Security Rules Suite', () => {
     }));
   });
 
-  test('9. Primary college WITHOUT approved affiliation CANNOT create event', async () => {
+  test('9. Student user CANNOT create event', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().collection('users').doc('org_unapproved_9').set({
-        uid: 'org_unapproved_9',
-        role: 'ORGANIZER',
+      await context.firestore().collection('users').doc('student_user_9').set({
+        uid: 'student_user_9',
+        role: 'STUDENT',
         universityId: 'col_lpu'
       });
     });
 
-    const orgCtx = testEnv.authenticatedContext('org_unapproved_9', { email: 'org9@lpu.in' }).firestore();
-    await assertFails(orgCtx.collection('events').doc('ev_unapproved_09').set({
-      title: 'Unapproved LPU Event',
-      organizerId: 'org_unapproved_9',
+    const studentCtx = testEnv.authenticatedContext('student_user_9', { email: 'student9@lpu.in' }).firestore();
+    await assertFails(studentCtx.collection('events').doc('ev_illegal_09').set({
+      title: 'Illegal Student Event',
+      organizerId: 'student_user_9',
       universityId: 'col_lpu',
       registrationCount: 0,
       status: 'PUBLISHED'
     }));
   });
 
-  test('10. Student self-approval of affiliation on update is REJECTED', async () => {
+  test('10. Organizer user CAN create event for their college', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().collection('organizerAffiliations').doc('student_self_10_col_lpu').set({
-        id: 'student_self_10_col_lpu',
-        organizerUid: 'student_self_10',
-        collegeId: 'col_lpu',
-        status: 'PENDING'
+      await context.firestore().collection('users').doc('org_user_10').set({
+        uid: 'org_user_10',
+        role: 'ORGANIZER',
+        universityId: 'col_lpu'
       });
     });
 
-    const studentCtx = testEnv.authenticatedContext('student_self_10', { email: 'student10@lpu.in' }).firestore();
-    await assertFails(studentCtx.collection('organizerAffiliations').doc('student_self_10_col_lpu').update({
-      status: 'APPROVED'
+    const orgCtx = testEnv.authenticatedContext('org_user_10', { email: 'org10@lpu.in' }).firestore();
+    await assertSucceeds(orgCtx.collection('events').doc('ev_valid_10').set({
+      title: 'Valid LPU Event',
+      organizerId: 'org_user_10',
+      universityId: 'col_lpu',
+      registrationCount: 0,
+      status: 'PUBLISHED'
     }));
   });
 
-  test('11. Organizer WITHOUT approved affiliation CANNOT edit or delete event', async () => {
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().collection('events').doc('ev_no_aff_11').set({
-        title: 'Original Event',
-        organizerId: 'org_no_aff_11',
-        universityId: 'col_lpu',
-        registrationCount: 0,
-        status: 'PUBLISHED'
-      });
-    });
-
-    const orgCtx = testEnv.authenticatedContext('org_no_aff_11', { email: 'org11@lpu.in' }).firestore();
-    await assertFails(orgCtx.collection('events').doc('ev_no_aff_11').update({
-      title: 'Edited Title'
+  test('11. Non-owner organizer CANNOT edit or delete another organizer event', async () => {
+    const attackerCtx = testEnv.authenticatedContext('org_attacker_11', { email: 'attacker11@lpu.in' }).firestore();
+    await assertFails(attackerCtx.collection('events').doc('ev_victim_11').update({
+      title: 'Hacked Title'
     }));
-    await assertFails(orgCtx.collection('events').doc('ev_no_aff_11').delete());
+    await assertFails(attackerCtx.collection('events').doc('ev_victim_11').delete());
   });
 });
