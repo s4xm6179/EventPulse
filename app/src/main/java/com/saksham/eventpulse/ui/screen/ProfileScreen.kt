@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -165,43 +164,69 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Organizer / Admin Mode Toggle Card
+        // Organizer / Admin Mode Portal Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = PrimaryViolet.copy(alpha = 0.1f))
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.AdminPanelSettings,
-                    contentDescription = null,
-                    tint = PrimaryViolet,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Organizer & Admin Portal",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AdminPanelSettings,
+                        contentDescription = null,
+                        tint = PrimaryViolet,
+                        modifier = Modifier.size(28.dp)
                     )
-                    Text(
-                        text = if (user?.role == UserRole.ORGANIZER) "Role: Event Organizer" else "Switch to manage campus events",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Organizer & Admin Portal",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (user?.role == UserRole.ORGANIZER) "Role: Event Organizer (Active)" else "Role: Student (Tap to enable Organizer mode)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                PulseButton(
-                    text = "Dashboard",
-                    onClick = onOpenOrganizerDashboard,
-                    modifier = Modifier.width(110.dp).height(38.dp)
-                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (user?.role != UserRole.ORGANIZER) {
+                        PulseButton(
+                            text = "Enable Organizer",
+                            onClick = { profileViewModel.updateUserRole(UserRole.ORGANIZER) },
+                            isOutlined = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                        )
+                    }
+
+                    PulseButton(
+                        text = "Open Dashboard 🎟️",
+                        onClick = {
+                            if (user?.role != UserRole.ORGANIZER) {
+                                profileViewModel.updateUserRole(UserRole.ORGANIZER)
+                            }
+                            onOpenOrganizerDashboard()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                    )
+                }
             }
         }
 

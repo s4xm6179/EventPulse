@@ -6,6 +6,7 @@ import com.saksham.eventpulse.core.UserPreferences
 import com.saksham.eventpulse.data.remote.CloudSyncEngine
 import com.saksham.eventpulse.data.remote.api.ApiClient
 import com.saksham.eventpulse.domain.model.UserProfile
+import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +78,26 @@ class ProfileViewModel(
             userPreferences.setServerUrl(url)
             ApiClient.setServerUrl(url)
             eventRepository.refreshEvents()
+        }
+    }
+
+    fun updateUserRole(role: UserRole) {
+        val current = uiState.value.userProfile ?: return
+        viewModelScope.launch {
+            userRepository.setUserSession(
+                name = current.fullName,
+                email = current.email,
+                university = current.universityName,
+                department = current.department ?: "",
+                role = role
+            )
+            userPreferences.setUserDetails(
+                name = current.fullName,
+                email = current.email,
+                university = current.universityName,
+                department = current.department ?: "",
+                role = role.name
+            )
         }
     }
 
