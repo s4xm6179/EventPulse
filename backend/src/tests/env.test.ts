@@ -1,6 +1,6 @@
 import { validateEnv } from '../config/env';
 
-describe('Environment Variable Security & CORS Validation Tests', () => {
+describe('Environment Variable Security, Proxy Hops & CORS Validation Tests', () => {
 
   const validBaseEnv = {
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
@@ -38,7 +38,8 @@ describe('Environment Variable Security & CORS Validation Tests', () => {
     const prodWildcardEnv = {
       ...validBaseEnv,
       NODE_ENV: 'production',
-      ALLOWED_ORIGINS: '*'
+      ALLOWED_ORIGINS: '*',
+      TRUST_PROXY_HOPS: '1'
     };
 
     expect(() => validateEnv(prodWildcardEnv)).toThrow('[FATAL ERROR] Insecure CORS configuration in production mode. ALLOWED_ORIGINS cannot be empty or wildcard "*"');
@@ -48,7 +49,8 @@ describe('Environment Variable Security & CORS Validation Tests', () => {
     const prodValidEnv = {
       ...validBaseEnv,
       NODE_ENV: 'production',
-      ALLOWED_ORIGINS: 'https://eventpulse.app,https://admin.eventpulse.app'
+      ALLOWED_ORIGINS: 'https://eventpulse.app,https://admin.eventpulse.app',
+      TRUST_PROXY_HOPS: '1'
     };
 
     const result = validateEnv(prodValidEnv);
@@ -64,5 +66,63 @@ describe('Environment Variable Security & CORS Validation Tests', () => {
 
     const result = validateEnv(devEnv);
     expect(result.ALLOWED_ORIGINS).toBe('*');
+  });
+
+  test('7. TRUST_PROXY_HOPS defaults safely to 0 in development when omitted', () => {
+    const devEnv = {
+      ...validBaseEnv,
+      TRUST_PROXY_HOPS: undefined
+    };
+
+    const result = validateEnv(devEnv);
+    expect(result.TRUST_PROXY_HOPS).toBe(0);
+  });
+
+  test('8. Accepts valid non-negative integer values for TRUST_PROXY_HOPS', () => {
+    const env0 = validateEnv({ ...validBaseEnv, TRUST_PROXY_HOPS: '0' });
+    const env1 = validateEnv({ ...validBaseEnv, TRUST_PROXY_HOPS: '1' });
+    const env2 = validateEnv({ ...validBaseEnv, TRUST_PROXY_HOPS: '2' });
+
+    expect(env0.TRUST_PROXY_HOPS).toBe(0);
+    expect(env1.TRUST_PROXY_HOPS).toBe(1);
+    expect(env2.TRUST_PROXY_HOPS).toBe(2);
+  });
+
+  test('9. Rejects negative values for TRUST_PROXY_HOPS', () => {
+    const invalidEnv = {
+      ...validBaseEnv,
+      TRUST_PROXY_HOPS: '-1'
+    };
+
+    expect(() => validateEnv(invalidEnv)).toThrow('[FATAL ERROR] TRUST_PROXY_HOPS must be a non-negative integer');
+  });
+
+  test('10. Rejects fractional values for TRUST_PROXY_HOPS', () => {
+    const invalidEnv = {
+      ...validBaseEnv,
+      TRUST_PROXY_HOPS: '1.5'
+    };
+
+    expect(() => validateEnv(invalidEnv)).toThrow('[FATAL ERROR] TRUST_PROXY_HOPS must be a non-negative integer. Fractional value \'1.5\' is invalid.');
+  });
+
+  test('11. Rejects non-numeric values for TRUST_PROXY_HOPS', () => {
+    const invalidEnv = {
+      ...validBaseEnv,
+      TRUST_PROXY_HOPS: 'invalid_hops'
+    };
+
+    expect(() => validateEnv(invalidEnv)).toThrow('[FATAL ERROR] TRUST_PROXY_HOPS must be a non-negative integer');
+  });
+
+  test('12. Production startup rejects missing TRUST_PROXY_HOPS configuration', () => {
+    const prodMissingHops = {
+      ...validBaseEnv,
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://eventpulse.app',
+      TRUST_PROXY_HOPS: undefined
+    };
+
+    expect(() => validateEnv(prodMissingHops)).toThrow('[FATAL ERROR] Missing required environment variable in production mode: TRUST_PROXY_HOPS');
   });
 });

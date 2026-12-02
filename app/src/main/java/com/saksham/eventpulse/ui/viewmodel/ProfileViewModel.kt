@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.saksham.eventpulse.core.UserPreferences
 import com.saksham.eventpulse.data.remote.CloudSyncEngine
+import com.saksham.eventpulse.data.remote.api.ApiClient
 import com.saksham.eventpulse.domain.model.UserProfile
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
@@ -20,6 +21,7 @@ data class ProfileUiState(
     val registeredCount: Int = 0,
     val isDarkMode: Boolean = false,
     val isEditModalOpen: Boolean = false,
+    val serverUrl: String = ApiClient.getServerUrl(),
     val isLoading: Boolean = false,
     val message: String? = null
 )
@@ -34,18 +36,24 @@ class ProfileViewModel(
     private val _isEditModalOpen = MutableStateFlow(false)
 
     val uiState: StateFlow<ProfileUiState> = combine(
-        userRepository.observeCurrentUser(),
-        eventRepository.observeSavedEventIds(),
-        eventRepository.observeMyRegistrations(),
-        userPreferences.isDarkMode,
-        _isEditModalOpen
-    ) { user, savedIds, registrations, darkMode, editOpen ->
+        combine(
+            userRepository.observeCurrentUser(),
+            eventRepository.observeSavedEventIds(),
+            eventRepository.observeMyRegistrations()
+        ) { user, savedIds, registrations -> Triple(user, savedIds, registrations) },
+        combine(
+            userPreferences.isDarkMode,
+            userPreferences.serverUrl,
+            _isEditModalOpen
+        ) { darkMode, serverUrl, editOpen -> Triple(darkMode, serverUrl, editOpen) }
+    ) { (user, savedIds, registrations), (darkMode, serverUrl, editOpen) ->
         ProfileUiState(
             userProfile = user,
             savedCount = savedIds.size,
             registeredCount = registrations.count { it.status == com.saksham.eventpulse.domain.model.RegistrationStatus.CONFIRMED },
             isDarkMode = darkMode,
             isEditModalOpen = editOpen,
+            serverUrl = serverUrl,
             isLoading = false
         )
     }.stateIn(
@@ -62,6 +70,42 @@ class ProfileViewModel(
 
     fun toggleEditModal(open: Boolean) {
         _isEditModalOpen.value = open
+    }
+
+    fun updateServerUrl(url: String) {
+        viewModelScope.launch {
+            userPreferences.setServerUrl(url)
+            ApiClient.setServerUrl(url)
+            eventRepository.refreshEvents()
+        }
+    }
+
+    fun followCollege(collegeId: String, collegeName: String) {
+        val current = uiState.value.userProfile ?: return
+        if (current.followedCollegeIds.contains(collegeId)) return
+        val updatedIds = current.followedCollegeIds + collegeId
+        val updatedNames = current.followedCollegeNames + collegeName
+        val updated = current.copy(
+            followedCollegeIds = updatedIds,
+            followedCollegeNames = updatedNames
+        )
+        viewModelScope.launch {
+            userRepository.updateProfile(updated)
+        }
+    }
+
+    fun unfollowCollege(collegeId: String) {
+        val current = uiState.value.userProfile ?: return
+        if (collegeId == current.primaryCollegeId) return
+        val updatedIds = current.followedCollegeIds.filterNot { it == collegeId }
+        val updatedNames = current.followedCollegeNames.filterIndexed { index, _ -> current.followedCollegeIds.getOrNull(index) != collegeId }
+        val updated = current.copy(
+            followedCollegeIds = updatedIds,
+            followedCollegeNames = updatedNames
+        )
+        viewModelScope.launch {
+            userRepository.updateProfile(updated)
+        }
     }
 
     fun updateProfileDetails(name: String, university: String, department: String) {
@@ -91,7 +135,7 @@ class ProfileViewModel(
 
     fun signOut(onSignOutComplete: () -> Unit) {
         viewModelScope.launch {
-            userPreferences.setLoggedIn(false)
+            userRepository.signOut()
             onSignOutComplete()
         }
     }

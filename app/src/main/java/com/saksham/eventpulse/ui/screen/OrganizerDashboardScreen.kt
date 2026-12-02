@@ -20,18 +20,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +49,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.saksham.eventpulse.domain.model.Event
+import com.saksham.eventpulse.domain.model.EventStatus
+import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
 import com.saksham.eventpulse.ui.components.CategoryBadge
+import com.saksham.eventpulse.ui.components.EmptyState
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseImage
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
+import kotlinx.coroutines.launch
 
 @Composable
 fun OrganizerDashboardScreen(
@@ -58,8 +70,50 @@ fun OrganizerDashboardScreen(
 ) {
     val events by eventRepository.observeEvents().collectAsState(initial = emptyList())
     val user by userRepository.observeCurrentUser().collectAsState(initial = com.saksham.eventpulse.data.sample.SampleData.sampleUser)
+    val scope = rememberCoroutineScope()
+    var eventToDelete by remember { mutableStateOf<Event?>(null) }
+
+    // Role Security Guard: Unauthorized Student State
+    if (user.role == UserRole.STUDENT) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBackClick) {
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Organizer Portal",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            EmptyState(
+                title = "Organizer Access Restricted",
+                subtitle = "Your account (${user.email}) is registered as a Student. Access to event creation and attendee check-in requires a verified Organizer account.",
+                icon = Icons.Default.Lock,
+                actionButton = {
+                    PulseButton(
+                        text = "Return to Home",
+                        onClick = onBackClick
+                    )
+                }
+            )
+        }
+        return
+    }
 
     val totalEvents = events.size
+    val publishedEvents = events.count { it.status == EventStatus.PUBLISHED }
     val totalRegistrations = events.sumOf { it.registrationCount }
 
     Column(
@@ -88,7 +142,7 @@ fun OrganizerDashboardScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = user.universityName,
+                    text = "${user.fullName} • ${user.universityName}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -127,7 +181,7 @@ fun OrganizerDashboardScreen(
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Active Events",
+                                text = "$publishedEvents Published",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -151,7 +205,7 @@ fun OrganizerDashboardScreen(
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Registrations",
+                                text = "Total Registrations",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -162,7 +216,7 @@ fun OrganizerDashboardScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Managed Events",
+                    text = "Managed Campus Events",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -174,9 +228,36 @@ fun OrganizerDashboardScreen(
             items(events) { event ->
                 OrganizerEventCard(
                     event = event,
-                    onViewAttendees = { onViewAttendeesClick(event.id) }
+                    onViewAttendees = { onViewAttendeesClick(event.id) },
+                    onDeleteEvent = { eventToDelete = event }
                 )
             }
+        }
+
+        if (eventToDelete != null) {
+            val ev = eventToDelete!!
+            AlertDialog(
+                onDismissRequest = { eventToDelete = null },
+                title = { Text("Delete Event?") },
+                text = { Text("Are you sure you want to delete '${ev.title}'? This action cannot be undone.") },
+                confirmButton = {
+                    PulseButton(
+                        text = "Delete",
+                        onClick = {
+                            scope.launch {
+                                eventRepository.deleteEvent(ev.id)
+                                eventToDelete = null
+                            }
+                        },
+                        modifier = Modifier.width(100.dp)
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { eventToDelete = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }
@@ -184,7 +265,8 @@ fun OrganizerDashboardScreen(
 @Composable
 fun OrganizerEventCard(
     event: Event,
-    onViewAttendees: () -> Unit
+    onViewAttendees: () -> Unit,
+    onDeleteEvent: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -226,12 +308,16 @@ fun OrganizerEventCard(
                         color = PrimaryViolet
                     )
                 }
+
+                IconButton(onClick = onDeleteEvent) {
+                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete Event", tint = MaterialTheme.colorScheme.error)
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             PulseButton(
-                text = "View Attendee List & Check-In",
+                text = "View Attendees & Check-In 🎟️",
                 onClick = onViewAttendees,
                 isOutlined = true,
                 modifier = Modifier.height(44.dp)

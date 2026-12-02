@@ -1,8 +1,20 @@
 package com.saksham.eventpulse.data.remote.api
 
+import android.os.Build
+import com.saksham.eventpulse.BuildConfig
+
 object NetworkConfig {
-    // Android Emulator standard loopback host is 10.0.2.2
-    // For physical devices on local network: replace with server LAN IP (e.g. http://192.168.1.10:5000/api/v1/)
-    // For production cloud server: replace with production domain (e.g. https://api.eventpulse.app/api/v1/)
-    var BASE_URL: String = "http://10.0.2.2:5000/api/v1/"
+    val DEFAULT_BASE_URL: String = BuildConfig.DEFAULT_BASE_URL
+    var BASE_URL: String = DEFAULT_BASE_URL
+
+    fun isEmulator(): Boolean {
+        return (Build.FINGERPRINT.startsWith("generic")
+                || Build.FINGERPRINT.startsWith("unknown")
+                || Build.MODEL.contains("google_sdk")
+                || Build.MODEL.contains("Emulator")
+                || Build.MODEL.contains("Android SDK built for x86")
+                || Build.MANUFACTURER.contains("Genymotion")
+                || (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
+                || "google_sdk" == Build.PRODUCT)
+    }
 }

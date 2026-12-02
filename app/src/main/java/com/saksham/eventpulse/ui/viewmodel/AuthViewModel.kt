@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.core.UserPreferences
 import com.saksham.eventpulse.data.remote.CloudSyncEngine
+import com.saksham.eventpulse.data.remote.api.ApiClient
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,7 @@ data class AuthUiState(
 class AuthViewModel(
     private val userPreferences: UserPreferences,
     private val userRepository: UserRepository,
-    private val cloudSyncEngine: CloudSyncEngine
+    private val cloudSyncEngine: CloudSyncEngine? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -87,6 +88,14 @@ class AuthViewModel(
         }
     }
 
+    fun updateServerUrl(url: String) {
+        viewModelScope.launch {
+            userPreferences.setServerUrl(url)
+            ApiClient.setServerUrl(url)
+            _uiState.value = _uiState.value.copy(errorMessage = null)
+        }
+    }
+
     fun signIn(onSuccess: () -> Unit) {
         val email = _uiState.value.email.trim()
         val password = _uiState.value.password.trim()
@@ -102,24 +111,8 @@ class AuthViewModel(
 
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
-            when (val result = cloudSyncEngine.signIn(email, password)) {
+            when (val result = userRepository.signIn(email, password)) {
                 is Resource.Success -> {
-                    val user = result.data!!
-                    userRepository.setUserSession(
-                        name = user.fullName,
-                        email = user.email,
-                        university = user.universityName,
-                        department = user.department ?: "",
-                        role = user.role
-                    )
-                    userPreferences.setLoggedIn(
-                        loggedIn = true,
-                        email = user.email,
-                        name = user.fullName,
-                        university = user.universityName,
-                        department = user.department ?: "",
-                        role = user.role.name
-                    )
                     _uiState.value = _uiState.value.copy(isLoading = false, isLoggedIn = true)
                     onSuccess()
                 }
@@ -156,24 +149,8 @@ class AuthViewModel(
 
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
-            when (val result = cloudSyncEngine.signUp(fullName, email, password, university, department, _uiState.value.role)) {
+            when (val result = userRepository.signUp(fullName, email, password, university, department, _uiState.value.role)) {
                 is Resource.Success -> {
-                    val user = result.data!!
-                    userRepository.setUserSession(
-                        name = user.fullName,
-                        email = user.email,
-                        university = user.universityName,
-                        department = user.department ?: "",
-                        role = user.role
-                    )
-                    userPreferences.setLoggedIn(
-                        loggedIn = true,
-                        email = user.email,
-                        name = user.fullName,
-                        university = user.universityName,
-                        department = user.department ?: "",
-                        role = user.role.name
-                    )
                     _uiState.value = _uiState.value.copy(isLoading = false, isLoggedIn = true)
                     onSuccess()
                 }
@@ -190,7 +167,7 @@ class AuthViewModel(
 
     fun signOut(onSuccess: () -> Unit) {
         viewModelScope.launch {
-            userPreferences.setLoggedIn(false)
+            userRepository.signOut()
             _uiState.value = _uiState.value.copy(isLoggedIn = false)
             onSuccess()
         }

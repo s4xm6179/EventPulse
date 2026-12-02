@@ -8,6 +8,9 @@ import { sendEmailVerification, sendPasswordResetEmail } from '../utils/mailer';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { env } from '../config/env';
 
+// Fixed valid cost 10 bcrypt dummy hash string generated using bcrypt with cost factor 10 to equalize response timing when user is not found
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync('dummy_password_for_timing_equalization', 10);
+
 export async function register(req: Request, res: Response) {
   try {
     const { fullName, email, password, universityName, department, role } = req.body;
@@ -116,12 +119,14 @@ export async function login(req: Request, res: Response) {
     });
 
     if (!user) {
-      return res.status(401).json({ success: false, message: 'No account found with this email. Please check your credentials or register.' });
+      // Execute dummy bcrypt comparison to equalize response timing and eliminate side-channel enumeration
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Incorrect password. Please verify your credentials.' });
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
     const tokenPayload = {

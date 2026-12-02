@@ -12,8 +12,12 @@ import registrationRoutes from './routes/registration.routes';
 import profileRoutes from './routes/profile.routes';
 import adminRoutes from './routes/admin.routes';
 import migrationRoutes from './routes/migration.routes';
+import notificationRoutes from './routes/notification.routes';
 
 const app = express();
+
+// Configure proxy trust based on validated environment configuration (TRUST_PROXY_HOPS)
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // Security & Middleware
 app.use(helmet());
@@ -56,6 +60,7 @@ app.use('/api/v1/registrations', registrationRoutes);
 app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/migration', migrationRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 // Global 404 Handler
 app.use((req, res) => {

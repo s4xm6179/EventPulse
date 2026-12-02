@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isStringOrNull(value) {
+      return value == null || value is string;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('ADMIN');
+    }
+
+    function isOrganizer() {
+      return hasRole('ORGANIZER') || isAdmin();
+    }
+
+    function isEventOwner(eventId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/events/$(eventId)).data.organizerId == request.auth.uid;
+    }
+
+    function hasApprovedAffiliation(collegeId) {
+      return exists(/databases/$(database)/documents/organizerAffiliations/$(request.auth.uid + "_" + collegeId))
+        && get(/databases/$(database)/documents/organizerAffiliations/$(request.auth.uid + "_" + collegeId)).data.status == 'APPROVED';
+    }
+
+    // =========================================================================
+    // USER PROFILES COLLECTION (/users/{userId})
+    // =========================================================================
+    match /users/{userId} {
+
+      // READ: Users can read ONLY their own profile. Denied to others.
+      allow read: if isOwner(userId) || isAdmin();
+
+      // CREATE: Authenticated users can create ONLY their own profile doc.
+      // - FORCED ROLE: role MUST be 'STUDENT' (prevents self-assignment of ORGANIZER or ADMIN)
+      // - FORCED STATUS: accountStatus MUST be 'ACTIVE'
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.email is string
+        && (request.auth.token.email == null || request.resource.data.email == request.auth.token.email)
+        && (request.auth.token.email_verified == null || request.resource.data.emailVerified == request.auth.token.email_verified)
+        && request.resource.data.role == 'STUDENT'
+        && request.resource.data.accountStatus == 'ACTIVE'
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && isStringOrNull(request.resource.data.photoUrl)
+        && isStringOrNull(request.resource.data.universityId)
+        && isStringOrNull(request.resource.data.universityName)
+        && isStringOrNull(request.resource.data.department)
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly([
+            'uid', 'fullName', 'email', 'photoUrl', 'universityId',
+            'universityName', 'department', 'role', 'accountStatus',
+            'emailVerified', 'createdAt', 'updatedAt'
+           ]);
+
+      // UPDATE: Profile owners can update ONLY approved editable fields.
+      allow update: if (
+        isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName', 'photoUrl', 'universityName', 'department', 'updatedAt'
+           ])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && isStringOrNull(request.resource.data.photoUrl)
+        && isStringOrNull(request.resource.data.universityName)
+        && isStringOrNull(request.resource.data.department)
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly([
+            'uid', 'fullName', 'email', 'photoUrl', 'universityId',
+            'universityName', 'department', 'role', 'accountStatus',
+            'emailVerified', 'createdAt', 'updatedAt'
+           ])
+      ) || isAdmin();
+
+      // DELETE: Denied for all users.
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // ORGANIZER AFFILIATIONS (/organizerAffiliations/{affiliationId})
+    // =========================================================================
+    // Document ID convention: {organizerUid}_{collegeId}
+    match /organizerAffiliations/{affiliationId} {
+      allow read: if isAuthenticated() && (
+        resource.data.organizerUid == request.auth.uid
+        || isAdmin()
+      );
+
+      // Users can request an affiliation for themselves with status == 'PENDING'.
+      // Approval metadata (approvedAt, approvedBy) explicitly REJECTED on creation.
+      allow create: if isAuthenticated()
+        && request.resource.data.organizerUid == request.auth.uid
+        && request.resource.data.collegeId is string
+        && request.resource.data.collegeId.size() > 0
+        && request.resource.data.status == 'PENDING'
+        && affiliationId == request.auth.uid + "_" + request.resource.data.collegeId
+        && !('approvedAt' in request.resource.data)
+        && !('approvedBy' in request.resource.data)
+        && request.resource.data.keys().hasOnly([
+            'id', 'organizerUid', 'collegeId', 'collegeName', 'status', 'requestedAt'
+           ]);
+
+      // Users CANNOT approve their own affiliation. Only ADMIN can update/approve or delete.
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // EVENTS COLLECTION (/events/{eventId})
+    // =========================================================================
+    match /events/{eventId} {
+
+      allow read: if isAuthenticated() && (
+        resource.data.status == 'PUBLISHED'
+        || resource.data.organizerId == request.auth.uid
+        || isAdmin()
+      );
+
+      // CREATE: Restricted to ORGANIZER or ADMIN.
+      // Must assign organizerId == request.auth.uid.
+      // Must have an APPROVED organizer affiliation for the event's universityId (or ADMIN).
+      // Primary college match fallback COMPLETELY REMOVED.
+      allow create: if isOrganizer()
+        && request.resource.data.organizerId == request.auth.uid
+        && (isAdmin() || hasApprovedAffiliation(request.resource.data.universityId))
+        && request.resource.data.registrationCount == 0;
+
+      // UPDATE:
+      // Event owner or ADMIN can update allowed editable fields ONLY.
+      // Must possess an APPROVED affiliation for the event's existing universityId.
+      // Immutable: organizerId, universityId, registrationCount.
+      allow update: if (
+        isEventOwner(eventId)
+        && (isAdmin() || hasApprovedAffiliation(resource.data.universityId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'description', 'posterUrl', 'category', 'venue',
+            'startTime', 'endTime', 'registrationDeadline', 'capacity',
+            'price', 'requirements', 'rules', 'customFormFields', 'updatedAt'
+           ])
+        && request.resource.data.organizerId == resource.data.organizerId
+        && request.resource.data.universityId == resource.data.universityId
+      ) || isAdmin();
+
+      // DELETE: Restricted to Event Owner with APPROVED affiliation or ADMIN.
+      allow delete: if (isEventOwner(eventId) && (isAdmin() || hasApprovedAffiliation(resource.data.universityId))) || isAdmin();
+    }
+
+    // =========================================================================
+    // REGISTRATIONS COLLECTION (/registrations/{registrationId})
+    // =========================================================================
+    // Document ID convention: {eventId}_{userId}
+    match /registrations/{registrationId} {
+
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid
+        || isEventOwner(resource.data.eventId)
+        || isAdmin()
+      );
+
+      // Direct client creation DENIED; all registrations MUST go through trusted backend API
+      allow create: if false;
+
+      // Direct client updates DENIED (cancellation & check-in MUST go through trusted backend APIs)
+      allow update: if false;
+
+      // Direct client deletion DENIED
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // COLLEGES & PUBLIC DATA
+    // =========================================================================
+    match /colleges/{collegeId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Default deny for all unhandled collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

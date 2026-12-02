@@ -2,10 +2,10 @@ package com.saksham.eventpulse.data.sample
 
 import com.saksham.eventpulse.domain.model.AppNotification
 import com.saksham.eventpulse.domain.model.Club
+import com.saksham.eventpulse.domain.model.College
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
 import com.saksham.eventpulse.domain.model.EventRegistration
-import com.saksham.eventpulse.domain.model.EventStatus
 import com.saksham.eventpulse.domain.model.NotificationType
 import com.saksham.eventpulse.domain.model.RegistrationStatus
 import com.saksham.eventpulse.domain.model.UserProfile
@@ -14,273 +14,171 @@ import com.saksham.eventpulse.domain.model.UserRole
 object SampleData {
 
     val sampleUser = UserProfile(
-        uid = "user_001",
+        uid = "user_lpu_student_01",
         fullName = "Saksham Sharma",
-        email = "saksham@university.edu",
+        email = "saksham.lpu@student.lpu.in",
         photoUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400",
-        universityId = "univ_01",
-        universityName = "",
-        department = "Computer Science",
+        primaryCollegeId = "col_lpu",
+        primaryCollegeName = "Lovely Professional University",
+        universityId = "col_lpu",
+        universityName = "Lovely Professional University",
+        followedCollegeIds = listOf("col_lpu"),
+        followedCollegeNames = listOf("Lovely Professional University"),
+        department = "Computer Science & Engineering",
         interests = listOf("Hackathons", "AI & Robotics", "Cultural Night", "Gaming", "Music"),
-        role = UserRole.STUDENT,
-        followedClubIds = listOf("club_01", "club_03")
+        role = UserRole.STUDENT
+    )
+
+    val sampleColleges = listOf(
+        College("col_lpu", "Lovely Professional University", "LPU", "India"),
+        College("col_tech_uni", "Tech University", "TechUni", "USA"),
+        College("col_stanford", "Stanford University", "Stanford", "USA"),
+        College("col_mit", "Massachusetts Institute of Technology", "MIT", "USA"),
+        College("col_cambridge", "University of Cambridge", "Cambridge", "UK"),
+        College("col_iitd", "IIT Delhi", "IITD", "India"),
+        College("col_oxford", "University of Oxford", "Oxford", "UK"),
+        College("col_nus", "National University of Singapore", "NUS", "Singapore")
     )
 
     val sampleClubs = listOf(
-        Club(
-            id = "club_01",
-            name = "ACM Student Chapter",
-            description = "The premier computer science community on campus organizing hackathons, workshops and tech talks.",
-            logoUrl = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=300",
-            category = "Technology",
-            followerCount = 1420
-        ),
-        Club(
-            id = "club_02",
-            name = "Aero & Robotics Society",
-            description = "Building autonomous drones, rovers, and competing in national robotics leagues.",
-            logoUrl = "https://images.unsplash.com/photo-1561557944-6e7860d1a7eb?auto=format&fit=crop&q=80&w=300",
-            category = "Technology",
-            followerCount = 890
-        ),
-        Club(
-            id = "club_03",
-            name = "Campus Cultural Crew",
-            description = "Bringing music, dance, theatre, and artistic vibes to campus festivity.",
-            logoUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=300",
-            category = "Cultural",
-            followerCount = 2300
-        ),
-        Club(
-            id = "club_04",
-            name = "E-Sports & Gaming Guild",
-            description = "Competitive gaming tournaments, casual LAN parties, and game development meetups.",
-            logoUrl = "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=300",
-            category = "Gaming",
-            followerCount = 1750
-        )
+        Club("club_01", "LPU ACM Student Chapter", "The premier CS community at LPU.", "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=300", null, "Technology", "col_lpu", 2400),
+        Club("club_02", "LPU Robotics & AI Society", "Building autonomous rovers & drones at LPU.", "https://images.unsplash.com/photo-1561557944-6e7860d1a7eb?auto=format&fit=crop&q=80&w=300", null, "Technology", "col_lpu", 1890),
+        Club("club_03", "LPU Cultural & Music Council", "Bringing music, dance & arts to LPU campus.", "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=300", null, "Cultural", "col_lpu", 3500),
+        Club("club_04", "LPU E-Cell & Startup Guild", "Incubating student startups and business ideas at LPU.", "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=300", null, "Business", "col_lpu", 2100)
     )
 
     private val currentTime = System.currentTimeMillis()
     private val dayMillis = 86400000L
 
-    val sampleEvents = listOf(
-        Event(
-            id = "event_01",
-            title = "PulseHack '26: 36-Hour National Hackathon",
-            description = "Join over 500+ student developers, designers, and innovators for a weekend of intense building, AI workshops, mentoring, and $10,000 in cash prizes! Free food, swags, and sponsorship booths from top tech companies.",
-            posterUrl = "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.TECHNOLOGY,
-            organizerId = "org_01",
-            organizerName = "ACM Student Chapter",
-            organizerLogoUrl = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=300",
-            clubId = "club_01",
-            universityName = "Tech University",
-            venue = "Main Auditorium & Computing Hub, Block B",
-            startTime = currentTime + (2 * dayMillis),
-            endTime = currentTime + (3 * dayMillis) + 43200000L,
-            registrationDeadline = currentTime + (1 * dayMillis),
-            capacity = 500,
-            registrationCount = 384,
-            price = 0.0,
-            tags = listOf("Hackathon", "AI", "Coding", "Prizes", "Free Swag"),
-            requirements = listOf("Bring your student ID", "Bring your own laptop & charger", "Teams of 2-4 members"),
-            rules = "Standard hackathon honor code applies. Plagiarism or pre-built projects result in immediate disqualification.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = true
-        ),
-        Event(
-            id = "event_02",
-            title = "Spring Symphony: Campus Music Night",
-            description = "An unforgettable evening featuring live acoustic performances, battle of the campus bands, open mic, and headline set by local Indie artists. Refreshments and food trucks available on site.",
-            posterUrl = "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.MUSIC,
-            organizerId = "org_03",
-            organizerName = "Campus Cultural Crew",
-            organizerLogoUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=300",
-            clubId = "club_03",
-            universityName = "Tech University",
-            venue = "Open Air Theatre (OAT)",
-            startTime = currentTime + (5 * dayMillis),
-            endTime = currentTime + (5 * dayMillis) + 14400000L,
-            registrationDeadline = currentTime + (4 * dayMillis),
-            capacity = 800,
-            registrationCount = 612,
-            price = 0.0,
-            tags = listOf("Live Music", "Bands", "Concert", "Nightlife"),
-            requirements = listOf("Digital ticket entry", "Valid University ID"),
-            rules = "No outside alcohol or dangerous items permitted. Respect campus grounds.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = true
-        ),
-        Event(
-            id = "event_03",
-            title = "AI & Machine Learning Workshop with Google Engineers",
-            description = "Hands-on masterclass on building LLM agents and deploying TensorFlow models on Android. Taught directly by Google Developer Experts and senior AI research leads.",
-            posterUrl = "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.WORKSHOP,
-            organizerId = "org_01",
-            organizerName = "ACM Student Chapter",
-            organizerLogoUrl = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=300",
-            clubId = "club_01",
-            universityName = "Stanford University",
-            venue = "Seminar Hall 102, Innovation Center",
-            startTime = currentTime + (1 * dayMillis),
-            endTime = currentTime + (1 * dayMillis) + 10800000L,
-            registrationDeadline = currentTime + 43200000L,
-            capacity = 120,
-            registrationCount = 118,
-            price = 0.0,
-            tags = listOf("AI", "Machine Learning", "Google", "Python"),
-            requirements = listOf("Basic Python knowledge", "Laptop with Colab/Jupyter installed"),
-            rules = "Please arrive 15 minutes before the start time to claim seat.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = true
-        ),
-        Event(
-            id = "event_04",
-            title = "Inter-College Valorant & CS2 Arena Tournament",
-            description = "5v5 esports showdown on 240Hz gaming rigs! Compete for the Campus Esports Trophy and cash rewards. Matches will be live streamed on Twitch with student casters.",
-            posterUrl = "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.GAMING,
-            organizerId = "org_04",
-            organizerName = "E-Sports & Gaming Guild",
-            organizerLogoUrl = "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=300",
-            clubId = "club_04",
-            universityName = "MIT",
-            venue = "Student Activity Center Lounge",
-            startTime = currentTime + (7 * dayMillis),
-            endTime = currentTime + (8 * dayMillis),
-            registrationDeadline = currentTime + (6 * dayMillis),
-            capacity = 64,
-            registrationCount = 64,
-            price = 100.0,
-            currency = "INR",
-            tags = listOf("Esports", "Valorant", "Gaming", "Tournament"),
-            requirements = listOf("Riot/Steam ID registration", "Pre-registered team of 5"),
-            rules = "Zero tolerance for toxicity or cheating tools.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = false
-        ),
-        Event(
-            id = "event_05",
-            title = "Annual University Career & Internship Expo '26",
-            description = "Connect with 40+ top hiring managers from Microsoft, Amazon, Deloitte, startup founders, and research labs. Bring updated printed resumes for on-spot interviews!",
-            posterUrl = "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.CAREER,
-            organizerId = "org_career",
-            organizerName = "Training & Placement Cell",
-            universityName = "Tech University",
-            venue = "Multi-Purpose Sports Complex",
-            startTime = currentTime + (10 * dayMillis),
-            endTime = currentTime + (10 * dayMillis) + 25200000L,
-            registrationDeadline = currentTime + (9 * dayMillis),
-            capacity = 1500,
-            registrationCount = 920,
-            price = 0.0,
-            tags = listOf("Jobs", "Internships", "Career", "Networking"),
-            requirements = listOf("Formal attire required", "At least 5 printed copies of resume"),
-            rules = "Open exclusively to pre-final and final year students.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = true
-        ),
-        Event(
-            id = "event_06",
-            title = "Autonomous Drone Racing & Robotics Show",
-            description = "Watch high-speed FPV drone racing through custom obstacle tracks, autonomous maze solver demonstrations, and humanoid robot showcases.",
-            posterUrl = "https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.TECHNOLOGY,
-            organizerId = "org_02",
-            organizerName = "Aero & Robotics Society",
-            organizerLogoUrl = "https://images.unsplash.com/photo-1561557944-6e7860d1a7eb?auto=format&fit=crop&q=80&w=300",
-            clubId = "club_02",
-            universityName = "Stanford University",
-            venue = "University Football Grounds",
-            startTime = currentTime + (4 * dayMillis),
-            endTime = currentTime + (4 * dayMillis) + 18000000L,
-            registrationDeadline = currentTime + (3 * dayMillis),
-            capacity = 400,
-            registrationCount = 210,
-            price = 0.0,
-            tags = listOf("Drones", "Robotics", "FPV", "Engineering"),
-            requirements = listOf("Spectators must stay behind designated safety nets"),
-            rules = "Do not cross safety barriers during active flight tests.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = false
-        ),
-        Event(
-            id = "event_07",
-            title = "TEDx Campus: Ideas Worth Spreading",
-            description = "Featuring 8 inspiring talks by student entrepreneurs, research scholars, social activists, and industry leaders exploring sustainability and future technologies.",
-            posterUrl = "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1000",
-            category = EventCategory.ACADEMIC,
-            organizerId = "org_tedx",
-            organizerName = "TEDx Organising Team",
-            universityName = "Harvard University",
-            venue = "Auditorium Hall B",
-            startTime = currentTime + (14 * dayMillis),
-            endTime = currentTime + (14 * dayMillis) + 21600000L,
-            registrationDeadline = currentTime + (12 * dayMillis),
-            capacity = 300,
-            registrationCount = 280,
-            price = 250.0,
-            currency = "INR",
-            tags = listOf("TEDx", "Inspiration", "Talks", "Innovation"),
-            requirements = listOf("Seated by 9:30 AM", "Mobile phones on silent mode"),
-            rules = "No video recording permitted during speaker talks.",
-            status = EventStatus.PUBLISHED,
-            isFeatured = false
-        )
+    // Exactly 30 Unique Fictional LPU Demo Organizer Accounts
+    val demoLpuOrganizers = listOf(
+        UserProfile("org_lpu_01", "Prof. Rajesh Verma", "org01.cse@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU CSE Department", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_02", "Dr. Ananya Sen", "org02.robotics@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Robotics Club", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_03", "Amit Kumar", "org03.devops@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Cloud & DevOps Guild", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_04", "Neha Gupta", "org04.cyber@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Cyber Security Cell", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_05", "Rohan Mehta", "org05.webdev@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Web Dev Society", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_06", "Priya Nair", "org06.game@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Game Dev Studio", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_07", "Vikram Singh", "org07.mobile@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Mobile App Club", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_08", "Dr. Sunita Rao", "org08.datascience@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Data Science Lab", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_09", "Aarav Patel", "org09.coding@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Competitive Coding Club", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_10", "Dr. Manish Kapoor", "org10.ai@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU AI & LLM Guild", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_11", "Simran Kaur", "org11.design@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU UI/UX Design Society", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_12", "Arjun Saxena", "org12.opensource@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Open Source Community", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_13", "Prof. Harpreet Singh", "org13.drones@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Drone Tech Club", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_14", "Sneha Kulkarni", "org14.web3@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Web3 & Blockchain Lab", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_15", "Karan Joshi", "org15.algo@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Algorithmic League", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_16", "Prof. V. K. Sharma", "org16.iot@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU IoT & Hardware Society", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_17", "Pooja Reddy", "org17.hacking@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Ethical Hacking Cell", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_18", "Aditya Bansal", "org18.cloud@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Cloud Architecture Guild", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_19", "Ritu Malhotra", "org19.arvr@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU AR/VR Media Lab", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_20", "Dr. Suresh Menon", "org20.embedded@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Embedded Microcontrollers", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_21", "Prof. Meenakshi Sundaram", "org21.ece@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU ECE Department", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_22", "Dr. Varun Chawla", "org22.ml@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Machine Learning Lab", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_23", "Ishaan Bhatia", "org23.se@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Software Engineering Club", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_24", "Prof. Kavita Roy", "org24.aws@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU AWS & Cloud Academy", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_25", "Dr. Alok Tripathi", "org25.deeplearning@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Deep Learning Center", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_26", "Tanya Aggarwal", "org26.ecell@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Entrepreneurship & E-Cell", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_27", "Mohit Suri", "org27.cultural@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Cultural & Music Council", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_28", "Divya Deshmukh", "org28.dance@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Dance & Fine Arts Society", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_29", "Capt. Amarjit Singh", "org29.sports@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Sports & Athletics Board", role = UserRole.ORGANIZER),
+        UserProfile("org_lpu_30", "Prof. Shruti Pandey", "org30.literary@demo.lpu.in", universityId = "col_lpu", universityName = "Lovely Professional University", department = "LPU Literary & Debate Society", role = UserRole.ORGANIZER)
     )
 
-    val sampleRegistrations = mutableListOf(
+    // Exactly 40 Seeded Demo Events for Lovely Professional University (28 Tech, 12 Non-Tech)
+    // Distribution:
+    // Organizers 1..20 own 1 event each (Events 1..20)
+    // Organizers 21..30 own 2 events each (Events 21..40)
+    val sampleEvents: List<Event> = listOf(
+        // Organizers 1..20 (1 event each)
+        Event("ev_lpu_01", "LPU AI & Quantum Computing Summit '26", "Explore the frontier of Generative AI, LLMs, and Quantum Algorithms with expert speakers and hands-on coding labs.", "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_01", "Prof. Rajesh Verma", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Block 34 Auditorium, LPU Campus", startTime = currentTime + 2 * dayMillis, endTime = currentTime + 2 * dayMillis + 28800000L, registrationDeadline = currentTime + 1 * dayMillis, capacity = 300, registrationCount = 142, price = 0.0, isFeatured = true),
+        Event("ev_lpu_02", "LPU Robowars & Autonomous Rover Championship", "Watch high-octane combat robots and autonomous rovers compete in the LPU Arena for $2,000 in cash prizes!", "https://images.unsplash.com/photo-1561557944-6e7860d1a7eb?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_02", "Dr. Ananya Sen", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Robotics Arena, LPU Block 38", startTime = currentTime + 3 * dayMillis, endTime = currentTime + 3 * dayMillis + 32400000L, registrationDeadline = currentTime + 2 * dayMillis, capacity = 250, registrationCount = 198, price = 0.0, isFeatured = true),
+        Event("ev_lpu_03", "LPU Cloud Native & Kubernetes Bootcamp", "Learn Docker containerization, Kubernetes orchestration, and cloud architecture from industry DevOps engineers.", "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_03", "Amit Kumar", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Computer Lab 402, LPU Block 32", startTime = currentTime + 4 * dayMillis, endTime = currentTime + 4 * dayMillis + 21600000L, registrationDeadline = currentTime + 3 * dayMillis, capacity = 100, registrationCount = 85, price = 0.0),
+        Event("ev_lpu_04", "LPU CyberHack CTF Defense '26", "A 12-hour Capture-The-Flag cybersecurity competition testing binary exploitation, cryptography, and web security.", "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_04", "Neha Gupta", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Cyber Security Center, LPU Block 34", startTime = currentTime + 5 * dayMillis, endTime = currentTime + 5 * dayMillis + 43200000L, registrationDeadline = currentTime + 4 * dayMillis, capacity = 150, registrationCount = 110, price = 0.0),
+        Event("ev_lpu_05", "LPU FullStack Web Dev Sprint", "Build responsive web applications using React, Node.js, and modern CSS frameworks in a single intensive weekend.", "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_05", "Rohan Mehta", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Lab 105, LPU Block 32", startTime = currentTime + 6 * dayMillis, endTime = currentTime + 6 * dayMillis + 25200000L, registrationDeadline = currentTime + 5 * dayMillis, capacity = 120, registrationCount = 92, price = 0.0),
+        Event("ev_lpu_06", "LPU GameJam 2026: 48-Hr Game Build", "Design and program playable indie games using Unity or Unreal Engine in 48 hours. Free mentors & pizza!", "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=1000", EventCategory.GAMING, "org_lpu_06", "Priya Nair", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Design Studio, LPU Block 36", startTime = currentTime + 7 * dayMillis, endTime = currentTime + 9 * dayMillis, registrationDeadline = currentTime + 6 * dayMillis, capacity = 200, registrationCount = 160, price = 0.0, isFeatured = true),
+        Event("ev_lpu_07", "LPU Android & Jetpack Compose Workshop", "Master modern declarative UI design and coroutine-based architecture on Android with live coding guidance.", "https://images.unsplash.com/photo-1607252650355-f7fd0460ccdb?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_07", "Vikram Singh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Seminar Hall 2, LPU Block 34", startTime = currentTime + 8 * dayMillis, endTime = currentTime + 8 * dayMillis + 18000000L, registrationDeadline = currentTime + 7 * dayMillis, capacity = 100, registrationCount = 78, price = 0.0),
+        Event("ev_lpu_08", "LPU Data Science & Big Data Masterclass", "Hands-on data modeling, Pandas analytics, and predictive ML models using real-world enterprise datasets.", "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=1000", EventCategory.ACADEMIC, "org_lpu_08", "Dr. Sunita Rao", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Data Analytics Hub, LPU Block 32", startTime = currentTime + 9 * dayMillis, endTime = currentTime + 9 * dayMillis + 21600000L, registrationDeadline = currentTime + 8 * dayMillis, capacity = 120, registrationCount = 105, price = 0.0),
+        Event("ev_lpu_09", "LPU Algorithmic Coding Cup '26", "Test your data structures and competitive programming skills against top student coders across North India.", "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_09", "Aarav Patel", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Online Coding Portal & LPU Lab 301", startTime = currentTime + 10 * dayMillis, endTime = currentTime + 10 * dayMillis + 14400000L, registrationDeadline = currentTime + 9 * dayMillis, capacity = 400, registrationCount = 310, price = 0.0),
+        Event("ev_lpu_10", "LPU Generative AI & LLM Hackathon", "Build innovative AI agents, fine-tuned RAG models, and multimodal tools in 24 hours.", "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_10", "Dr. Manish Kapoor", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Unipolis Auditorium, LPU Campus", startTime = currentTime + 11 * dayMillis, endTime = currentTime + 12 * dayMillis, registrationDeadline = currentTime + 10 * dayMillis, capacity = 350, registrationCount = 280, price = 0.0, isFeatured = true),
+        Event("ev_lpu_11", "LPU UI/UX Product Design Sprint", "Learn wireframing, Figma prototyping, and design systems from senior product designers.", "https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_11", "Simran Kaur", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Design Lab 201, LPU Block 36", startTime = currentTime + 12 * dayMillis, endTime = currentTime + 12 * dayMillis + 18000000L, registrationDeadline = currentTime + 11 * dayMillis, capacity = 90, registrationCount = 72, price = 0.0),
+        Event("ev_lpu_12", "LPU Open Source ContribFest", "Make your first open source pull requests, learn Git workflows, and contribute to active GitHub projects.", "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_12", "Arjun Saxena", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Seminar Hall 1, LPU Block 34", startTime = currentTime + 13 * dayMillis, endTime = currentTime + 13 * dayMillis + 21600000L, registrationDeadline = currentTime + 12 * dayMillis, capacity = 150, registrationCount = 98, price = 0.0),
+        Event("ev_lpu_13", "LPU Autonomous Drone Tech Expo", "Exhibition and flight demonstrations of custom-built quadcopters, FPV racing drones, and aerial mapping systems.", "https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_13", "Prof. Harpreet Singh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Outdoor Sports Ground, LPU Campus", startTime = currentTime + 14 * dayMillis, endTime = currentTime + 14 * dayMillis + 28800000L, registrationDeadline = currentTime + 13 * dayMillis, capacity = 300, registrationCount = 210, price = 0.0),
+        Event("ev_lpu_14", "LPU Blockchain & Web3 Innovation Summit", "Explore decentralized finance, smart contracts, Solidity, and zero-knowledge proofs.", "https://images.unsplash.com/photo-1639762681485-074b7f938ba0?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_14", "Sneha Kulkarni", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Block 34 Main Hall, LPU Campus", startTime = currentTime + 15 * dayMillis, endTime = currentTime + 15 * dayMillis + 25200000L, registrationDeadline = currentTime + 14 * dayMillis, capacity = 200, registrationCount = 145, price = 0.0),
+        Event("ev_lpu_15", "LPU Competitive Programming League", "Weekly algorithmic problem solving contest with real-time leaderboard and editorial sessions.", "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_15", "Karan Joshi", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Online & LPU Lab 304", startTime = currentTime + 16 * dayMillis, endTime = currentTime + 16 * dayMillis + 10800000L, registrationDeadline = currentTime + 15 * dayMillis, capacity = 250, registrationCount = 180, price = 0.0),
+        Event("ev_lpu_16", "LPU IoT & Smart Campus Systems Workshop", "Program ESP32 microcontrollers, connect MQTT sensors, and build IoT home automation prototypes.", "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_16", "Prof. V. K. Sharma", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Hardware Electronics Lab, LPU Block 38", startTime = currentTime + 17 * dayMillis, endTime = currentTime + 17 * dayMillis + 21600000L, registrationDeadline = currentTime + 16 * dayMillis, capacity = 80, registrationCount = 68, price = 0.0),
+        Event("ev_lpu_17", "LPU Cyber Security Penetration Testing Lab", "Learn offensive security tools, network packet analysis, and ethical hacking fundamentals safely.", "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_17", "Pooja Reddy", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Cyber Security Lab 2, LPU Block 34", startTime = currentTime + 18 * dayMillis, endTime = currentTime + 18 * dayMillis + 18000000L, registrationDeadline = currentTime + 17 * dayMillis, capacity = 100, registrationCount = 89, price = 0.0),
+        Event("ev_lpu_18", "LPU DevOps & CI/CD Pipeline Masterclass", "Automate testing and deployment with GitHub Actions, Terraform, and cloud infrastructure.", "https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_18", "Aditya Bansal", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Computer Lab 405, LPU Block 32", startTime = currentTime + 19 * dayMillis, endTime = currentTime + 19 * dayMillis + 18000000L, registrationDeadline = currentTime + 18 * dayMillis, capacity = 100, registrationCount = 76, price = 0.0),
+        Event("ev_lpu_19", "LPU AR/VR Immersive Tech Showcase", "Experience Meta Quest VR headsets, Spatial Computing demos, and WebXR developments.", "https://images.unsplash.com/photo-1592478411213-6153e4ebc07d?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_19", "Ritu Malhotra", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "VR Media Studio, LPU Block 36", startTime = currentTime + 20 * dayMillis, endTime = currentTime + 20 * dayMillis + 25200000L, registrationDeadline = currentTime + 19 * dayMillis, capacity = 150, registrationCount = 120, price = 0.0),
+        Event("ev_lpu_20", "LPU Embedded Systems & Microcontroller Sprint", "Solder circuit components, flash C++ firmware, and interface sensors on custom PCBs.", "https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_20", "Dr. Suresh Menon", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Hardware Lab, LPU Block 38", startTime = currentTime + 21 * dayMillis, endTime = currentTime + 21 * dayMillis + 21600000L, registrationDeadline = currentTime + 20 * dayMillis, capacity = 75, registrationCount = 60, price = 0.0),
+
+        // Organizers 21..30 (2 events each: Events 21..40)
+        // Org 21 (Events 21 & 22)
+        Event("ev_lpu_21", "LPU Annual Tech Project Exhibition '26", "Over 100 final-year student engineering projects showcased to industry judges and tech recruiters.", "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_21", "Prof. Meenakshi Sundaram", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Exhibition Hall, LPU Campus", startTime = currentTime + 22 * dayMillis, endTime = currentTime + 22 * dayMillis + 32400000L, registrationDeadline = currentTime + 21 * dayMillis, capacity = 500, registrationCount = 410, price = 0.0),
+        Event("ev_lpu_22", "LPU Signal Processing & VLSI Design Seminar", "Learn chip layout design, FPGA synthesis, and digital signal processing algorithms.", "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_21", "Prof. Meenakshi Sundaram", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "VLSI Center, LPU Block 38", startTime = currentTime + 23 * dayMillis, endTime = currentTime + 23 * dayMillis + 21600000L, registrationDeadline = currentTime + 22 * dayMillis, capacity = 90, registrationCount = 70, price = 0.0),
+
+        // Org 22 (Events 23 & 24)
+        Event("ev_lpu_23", "LPU Machine Learning & Neural Networks Workshop", "Build image classifiers and NLP models using PyTorch and Scikit-Learn.", "https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_22", "Dr. Varun Chawla", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "AI Lab 1, LPU Block 34", startTime = currentTime + 24 * dayMillis, endTime = currentTime + 24 * dayMillis + 21600000L, registrationDeadline = currentTime + 23 * dayMillis, capacity = 100, registrationCount = 95, price = 0.0),
+        Event("ev_lpu_24", "LPU Computer Vision & Gesture Recognition Sprint", "Build real-time OpenCV models for human pose estimation and gesture control.", "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_22", "Dr. Varun Chawla", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "AI Lab 2, LPU Block 34", startTime = currentTime + 25 * dayMillis, endTime = currentTime + 25 * dayMillis + 18000000L, registrationDeadline = currentTime + 24 * dayMillis, capacity = 85, registrationCount = 68, price = 0.0),
+
+        // Org 23 (Events 25 & 26)
+        Event("ev_lpu_25", "LPU Mobile App Product Building Bootcamp", "Design, build, and publish modern mobile applications in Flutter and Kotlin.", "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_23", "Ishaan Bhatia", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Lab 102, LPU Block 32", startTime = currentTime + 26 * dayMillis, endTime = currentTime + 26 * dayMillis + 25200000L, registrationDeadline = currentTime + 25 * dayMillis, capacity = 110, registrationCount = 88, price = 0.0),
+        Event("ev_lpu_26", "LPU Clean Code & Software Architecture Seminar", "Master SOLID principles, design patterns, and unit testing best practices.", "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=1000", EventCategory.ACADEMIC, "org_lpu_23", "Ishaan Bhatia", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Seminar Hall 3, LPU Block 34", startTime = currentTime + 27 * dayMillis, endTime = currentTime + 27 * dayMillis + 14400000L, registrationDeadline = currentTime + 26 * dayMillis, capacity = 130, registrationCount = 102, price = 0.0),
+
+        // Org 24 (Events 27 & 28)
+        Event("ev_lpu_27", "LPU Cloud Infrastructure & AWS Masterclass", "Deploy scalable cloud architectures using AWS EC2, S3, Lambda, and DynamoDB.", "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1000", EventCategory.WORKSHOP, "org_lpu_24", "Prof. Kavita Roy", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Computer Lab 401, LPU Block 32", startTime = currentTime + 28 * dayMillis, endTime = currentTime + 28 * dayMillis + 18000000L, registrationDeadline = currentTime + 27 * dayMillis, capacity = 100, registrationCount = 84, price = 0.0),
+        Event("ev_lpu_28", "LPU Tech Conclave: Future of Software '26", "Keynotes from senior software architects, CTOs, and tech founders.", "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1000", EventCategory.CAREER, "org_lpu_24", "Prof. Kavita Roy", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Block 34 Auditorium, LPU Campus", startTime = currentTime + 29 * dayMillis, endTime = currentTime + 29 * dayMillis + 28800000L, registrationDeadline = currentTime + 28 * dayMillis, capacity = 350, registrationCount = 290, price = 0.0),
+
+        // Org 25 (Events 29 & 30)
+        Event("ev_lpu_29", "LPU Deep Learning & Vision AI Lab", "Train Convolutional Neural Networks (CNNs) for real-time video object detection.", "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_25", "Dr. Alok Tripathi", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "AI Research Center, LPU Block 34", startTime = currentTime + 30 * dayMillis, endTime = currentTime + 30 * dayMillis + 21600000L, registrationDeadline = currentTime + 29 * dayMillis, capacity = 90, registrationCount = 76, price = 0.0),
+        Event("ev_lpu_30", "LPU HackVerse: 24-Hour Campus Coding Challenge", "Solve 5 real-world campus problems in 24 hours. Top teams get incubation offers!", "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000", EventCategory.TECHNOLOGY, "org_lpu_25", "Dr. Alok Tripathi", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Computing Hub, LPU Block 32", startTime = currentTime + 31 * dayMillis, endTime = currentTime + 32 * dayMillis, registrationDeadline = currentTime + 30 * dayMillis, capacity = 300, registrationCount = 245, price = 0.0),
+
+        // Org 26 (Events 31 & 32)
+        Event("ev_lpu_31", "LPU Global Youth Entrepreneurship Summit", "Connect with venture capitalists, startup mentors, and successful alumni founders.", "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1000", EventCategory.BUSINESS, "org_lpu_26", "Tanya Aggarwal", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Management Auditorium, LPU Block 14", startTime = currentTime + 3 * dayMillis, endTime = currentTime + 3 * dayMillis + 28800000L, registrationDeadline = currentTime + 2 * dayMillis, capacity = 250, registrationCount = 180, price = 0.0, isFeatured = true),
+        Event("ev_lpu_32", "LPU Campus Business Plan Pitch Competition", "Pitch your business idea to investor panels for seed funding up to ₹500,000!", "https://images.unsplash.com/photo-1559136555-9303baea8ebd?auto=format&fit=crop&q=80&w=1000", EventCategory.BUSINESS, "org_lpu_26", "Tanya Aggarwal", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Incubation Center, LPU Campus", startTime = currentTime + 5 * dayMillis, endTime = currentTime + 5 * dayMillis + 21600000L, registrationDeadline = currentTime + 4 * dayMillis, capacity = 150, registrationCount = 115, price = 0.0),
+
+        // Org 27 (Events 33 & 34)
+        Event("ev_lpu_33", "LPU Photography & Lens Art Contest", "Capture campus life, architecture, and emotions. Winning photos featured in university magazine.", "https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&q=80&w=1000", EventCategory.COMMUNITY, "org_lpu_27", "Mohit Suri", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Central Lawns, LPU Campus", startTime = currentTime + 7 * dayMillis, endTime = currentTime + 7 * dayMillis + 18000000L, registrationDeadline = currentTime + 6 * dayMillis, capacity = 200, registrationCount = 140, price = 0.0),
+        Event("ev_lpu_34", "LPU Annual Cultural Fest: Tarang '26", "A mega celebration of music, theatre, fashion shows, food stalls, and celebrity night performances!", "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&q=80&w=1000", EventCategory.CULTURAL, "org_lpu_27", "Mohit Suri", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Unipolis Grand Stage, LPU Campus", startTime = currentTime + 10 * dayMillis, endTime = currentTime + 12 * dayMillis, registrationDeadline = currentTime + 9 * dayMillis, capacity = 2000, registrationCount = 1650, price = 0.0, isFeatured = true),
+
+        // Org 28 (Events 35 & 36)
+        Event("ev_lpu_35", "LPU Battle of the Campus Bands", "Indie, Rock, and Fusion campus bands compete live for the grand trophy and recording contract.", "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1000", EventCategory.MUSIC, "org_lpu_28", "Divya Deshmukh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Open Air Theatre, LPU Campus", startTime = currentTime + 12 * dayMillis, endTime = currentTime + 12 * dayMillis + 28800000L, registrationDeadline = currentTime + 11 * dayMillis, capacity = 600, registrationCount = 490, price = 0.0),
+        Event("ev_lpu_36", "LPU Inter-Department Dance Fiesta", "Western, Folk, and Classical dance competitions featuring energetic solo and group acts.", "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&q=80&w=1000", EventCategory.CULTURAL, "org_lpu_28", "Divya Deshmukh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Auditorium Block 13, LPU Campus", startTime = currentTime + 15 * dayMillis, endTime = currentTime + 15 * dayMillis + 25200000L, registrationDeadline = currentTime + 14 * dayMillis, capacity = 450, registrationCount = 380, price = 0.0),
+
+        // Org 29 (Events 37 & 38)
+        Event("ev_lpu_37", "LPU Premier League Cricket Tournament", "Inter-college T20 cricket tournament with day-night matches under stadium floodlights.", "https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&q=80&w=1000", EventCategory.SPORTS, "org_lpu_29", "Capt. Amarjit Singh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "LPU Sports Stadium", startTime = currentTime + 18 * dayMillis, endTime = currentTime + 22 * dayMillis, registrationDeadline = currentTime + 17 * dayMillis, capacity = 800, registrationCount = 620, price = 0.0),
+        Event("ev_lpu_38", "LPU National Inter-College Debate Championship", "Debate pressing global economics, technology ethics, and geopolitics with top debaters.", "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&q=80&w=1000", EventCategory.ACADEMIC, "org_lpu_29", "Capt. Amarjit Singh", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Moot Court Hall, LPU Block 15", startTime = currentTime + 20 * dayMillis, endTime = currentTime + 20 * dayMillis + 21600000L, registrationDeadline = currentTime + 19 * dayMillis, capacity = 150, registrationCount = 112, price = 0.0),
+
+        // Org 30 (Events 39 & 40)
+        Event("ev_lpu_39", "LPU Literary & Poetry Slam Night", "Express your thoughts through original poetry, storytelling, and spoken word performances.", "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1000", EventCategory.COMMUNITY, "org_lpu_30", "Prof. Shruti Pandey", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Central Library Lounge, LPU Block 25", startTime = currentTime + 22 * dayMillis, endTime = currentTime + 22 * dayMillis + 14400000L, registrationDeadline = currentTime + 21 * dayMillis, capacity = 120, registrationCount = 88, price = 0.0),
+        Event("ev_lpu_40", "LPU Student Wellness & Yoga Retreat", "Guided mindfulness, morning yoga sessions, and mental health awareness talks.", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=80&w=1000", EventCategory.COMMUNITY, "org_lpu_30", "Prof. Shruti Pandey", universityId = "col_lpu", universityName = "Lovely Professional University", venue = "Indoor Sports Complex, LPU Campus", startTime = currentTime + 28 * dayMillis, endTime = currentTime + 28 * dayMillis + 14400000L, registrationDeadline = currentTime + 27 * dayMillis, capacity = 200, registrationCount = 150, price = 0.0)
+    )
+
+    val sampleSavedEventIds = listOf("ev_lpu_01", "ev_lpu_06", "ev_lpu_10")
+
+    val sampleRegistrations = listOf(
         EventRegistration(
-            id = "reg_01",
-            eventId = "event_01",
-            userId = "user_001",
+            id = "reg_lpu_01",
+            eventId = "ev_lpu_01",
+            userId = "user_lpu_student_01",
             studentName = "Saksham Sharma",
-            studentEmail = "saksham@university.edu",
+            studentEmail = "saksham.lpu@student.lpu.in",
             registeredAt = currentTime - (1 * dayMillis),
-            ticketCode = "EP-HACK26-8942",
+            ticketCode = "EP-LPU-8821",
             status = RegistrationStatus.CONFIRMED,
             checkedIn = false
-        ),
-        EventRegistration(
-            id = "reg_02",
-            eventId = "event_03",
-            userId = "user_001",
-            studentName = "Saksham Sharma",
-            studentEmail = "saksham@university.edu",
-            registeredAt = currentTime - (2 * dayMillis),
-            ticketCode = "EP-AIWORK-1102",
-            status = RegistrationStatus.CONFIRMED,
-            checkedIn = true,
-            checkedInAt = currentTime - 3600000L
         )
     )
-
-    val sampleSavedEventIds = mutableSetOf("event_01", "event_02", "event_05")
 
     val sampleNotifications = listOf(
         AppNotification(
             id = "notif_01",
-            userId = "user_001",
-            title = "Registration Confirmed!",
-            message = "You're registered for PulseHack '26. Tap to view your digital QR ticket.",
+            userId = "user_lpu_student_01",
+            title = "Pass Confirmed! 🎟️",
+            message = "Your registration for LPU AI & Quantum Computing Summit '26 is confirmed.",
             type = NotificationType.REGISTRATION,
-            eventId = "event_01",
+            eventId = "ev_lpu_01",
             isRead = false,
-            createdAt = currentTime - 3600000L
-        ),
-        AppNotification(
-            id = "notif_02",
-            userId = "user_001",
-            title = "Workshop Reminder",
-            message = "AI & Machine Learning Workshop starts in 24 hours at Innovation Center.",
-            type = NotificationType.EVENT_REMINDER,
-            eventId = "event_03",
-            isRead = true,
-            createdAt = currentTime - (12 * dayMillis)
+            createdAt = currentTime - (1 * dayMillis)
         )
     )
 }

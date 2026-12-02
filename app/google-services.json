@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "248648881472",
+    "project_id": "eventpulse-b980d",
+    "storage_bucket": "eventpulse-b980d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:248648881472:android:c3f63c2900d33e7d3696a5",
+        "android_client_info": {
+          "package_name": "com.saksham.eventpulse"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXeJYwsrqUwl3wGmS5krSnGM34Wfs9P_s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

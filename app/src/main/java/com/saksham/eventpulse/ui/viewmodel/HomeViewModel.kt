@@ -23,7 +23,8 @@ data class HomeUiState(
     val upcomingEvents: List<Event> = emptyList(),
     val savedEventIds: Set<String> = emptySet(),
     val selectedCategory: EventCategory = EventCategory.ALL,
-    val unreadNotificationCount: Int = 1,
+    val searchQuery: String = "",
+    val unreadNotificationCount: Int = 0,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -35,29 +36,42 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val _selectedCategory = MutableStateFlow(EventCategory.ALL)
+    private val _searchQuery = MutableStateFlow("")
 
     val uiState: StateFlow<HomeUiState> = userRepository.observeCurrentUser().flatMapLatest { user ->
-        val uniName = user.universityName.trim()
+        val collegeFilter = if (user.primaryCollegeId.isNotBlank()) user.primaryCollegeId else user.universityName.trim()
         combine(
-            eventRepository.observeEvents(uniName),
-            eventRepository.observeFeaturedEvents(uniName),
+            eventRepository.observeEvents(collegeFilter),
+            eventRepository.observeFeaturedEvents(collegeFilter),
             eventRepository.observeSavedEventIds(),
             userRepository.observeNotifications(),
-            _selectedCategory
-        ) { allEvents, featured, savedIds, notifs, category ->
-            val filteredTrending = if (category == EventCategory.ALL) {
-                allEvents
-            } else {
-                allEvents.filter { it.category == category }
+            combine(_selectedCategory, _searchQuery) { cat, query -> Pair(cat, query) }
+        ) { allEvents, featured, savedIds, notifs, (category, query) ->
+            val queryClean = query.trim()
+            val filteredEvents = allEvents.filter { event ->
+                val matchesCategory = (category == EventCategory.ALL || event.category == category)
+                val matchesQuery = queryClean.isBlank() ||
+                        event.title.contains(queryClean, ignoreCase = true) ||
+                        event.description.contains(queryClean, ignoreCase = true) ||
+                        event.organizerName.contains(queryClean, ignoreCase = true) ||
+                        event.venue.contains(queryClean, ignoreCase = true)
+                matchesCategory && matchesQuery
+            }
+
+            val filteredFeatured = featured.filter { event ->
+                val matchesCategory = (category == EventCategory.ALL || event.category == category)
+                val matchesQuery = queryClean.isBlank() || event.title.contains(queryClean, ignoreCase = true)
+                matchesCategory && matchesQuery
             }
 
             HomeUiState(
                 currentUser = user,
-                featuredEvents = featured,
-                trendingEvents = filteredTrending,
-                upcomingEvents = allEvents.take(5),
+                featuredEvents = filteredFeatured,
+                trendingEvents = filteredEvents,
+                upcomingEvents = filteredEvents.take(5),
                 savedEventIds = savedIds,
                 selectedCategory = category,
+                searchQuery = query,
                 unreadNotificationCount = notifs.count { !it.isRead },
                 isLoading = false
             )
@@ -70,6 +84,10 @@ class HomeViewModel(
 
     fun onCategorySelected(category: EventCategory) {
         _selectedCategory.value = category
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
     }
 
     fun toggleSaveEvent(eventId: String) {

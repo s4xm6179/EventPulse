@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.saksham.eventpulse.BuildConfig
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseImage
@@ -70,6 +72,9 @@ fun ProfileScreen(
     var editName by remember(user) { mutableStateOf(user?.fullName ?: "") }
     var editUni by remember(user) { mutableStateOf(user?.universityName ?: "") }
     var editDept by remember(user) { mutableStateOf(user?.department ?: "") }
+
+    var isServerUrlDialogOpen by remember { mutableStateOf(false) }
+    var editServerUrl by remember(uiState.serverUrl) { mutableStateOf(uiState.serverUrl) }
 
     Column(
         modifier = Modifier
@@ -337,6 +342,41 @@ fun ProfileScreen(
                         colors = SwitchDefaults.colors(checkedThumbColor = PrimaryViolet)
                     )
                 }
+
+                if (BuildConfig.ENABLE_DEV_SERVER_CONFIG) {
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isServerUrlDialogOpen = true },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Dns,
+                            contentDescription = null,
+                            tint = PrimaryViolet
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Backend Server URL (Dev)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = uiState.serverUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "Edit",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = PrimaryViolet
+                        )
+                    }
+                }
             }
         }
 
@@ -398,6 +438,47 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { profileViewModel.toggleEditModal(false) }) {
+                    Text(text = "Cancel")
+                }
+            }
+        )
+    }
+
+    // Edit Server URL Dialog (Dev Builds Only)
+    if (isServerUrlDialogOpen && BuildConfig.ENABLE_DEV_SERVER_CONFIG) {
+        AlertDialog(
+            onDismissRequest = { isServerUrlDialogOpen = false },
+            title = {
+                Text(
+                    text = "Configure Backend Server URL",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Emulator: http://10.0.2.2:5000/api/v1/\nPhysical Phone: http://<YOUR_LAN_IP>:5000/api/v1/",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PulseTextField(
+                        value = editServerUrl,
+                        onValueChange = { editServerUrl = it },
+                        label = "Backend API Base URL"
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    profileViewModel.updateServerUrl(editServerUrl)
+                    isServerUrlDialogOpen = false
+                }) {
+                    Text(text = "Save", color = PrimaryViolet, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isServerUrlDialogOpen = false }) {
                     Text(text = "Cancel")
                 }
             }

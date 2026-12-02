@@ -48,6 +48,7 @@ import com.saksham.eventpulse.ui.components.EventCardSkeleton
 import com.saksham.eventpulse.ui.components.FeaturedEventCard
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseImage
+import com.saksham.eventpulse.ui.components.PulseTextField
 import com.saksham.eventpulse.ui.components.SectionHeader
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import com.saksham.eventpulse.ui.viewmodel.HomeViewModel
@@ -56,7 +57,6 @@ import com.saksham.eventpulse.ui.viewmodel.HomeViewModel
 fun HomeScreen(
     homeViewModel: HomeViewModel,
     onEventClick: (String) -> Unit,
-    onExploreClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onProfileClick: () -> Unit = {}
 ) {
@@ -164,32 +164,24 @@ fun HomeScreen(
             }
         }
 
-        // Search Bar trigger (navigates to Explore)
+        // Live Search Input Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onExploreClick() }
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Search hackathons, workshops, music...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            PulseTextField(
+                value = uiState.searchQuery,
+                onValueChange = { homeViewModel.onSearchQueryChange(it) },
+                label = "",
+                placeholder = "Search hackathons, workshops, LPU events...",
+                leadingIcon = {
+                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = PrimaryViolet)
+                }
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Category Chips Row
         LazyRow(
@@ -210,9 +202,7 @@ fun HomeScreen(
         // Featured Events Banner Carousel
         if (uiState.featuredEvents.isNotEmpty()) {
             SectionHeader(
-                title = "Featured Experiences 🔥",
-                actionText = "See All",
-                onActionClick = onExploreClick
+                title = "Featured Experiences 🔥"
             )
 
             LazyRow(
@@ -234,9 +224,7 @@ fun HomeScreen(
 
         // Trending Events Vertical Section
         SectionHeader(
-            title = if (universityName.isNotBlank()) "Campus Events ($universityName)" else "Campus Events",
-            actionText = "Explore",
-            onActionClick = onExploreClick
+            title = if (universityName.isNotBlank()) "Campus Events ($universityName)" else "Campus Events"
         )
 
         if (uiState.isLoading) {
@@ -249,12 +237,14 @@ fun HomeScreen(
                 subtitle = if (universityName.isBlank())
                     "Please tap 'Profile' and set your college to view events."
                 else
-                    "No upcoming events found for $universityName yet. Publish one as an organizer or explore all events!",
+                    "No upcoming events matching '$universityName' were found. Try adjusting your search query or category filter!",
                 actionButton = {
-                    PulseButton(
-                        text = if (universityName.isBlank()) "Set College in Profile" else "Explore All Events",
-                        onClick = if (universityName.isBlank()) onProfileClick else onExploreClick
-                    )
+                    if (universityName.isBlank()) {
+                        PulseButton(
+                            text = "Set College in Profile",
+                            onClick = onProfileClick
+                        )
+                    }
                 }
             )
         } else {

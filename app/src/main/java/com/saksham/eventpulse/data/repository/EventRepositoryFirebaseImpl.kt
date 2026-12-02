@@ -1,0 +1,586 @@
+package com.saksham.eventpulse.data.repository
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.saksham.eventpulse.core.Resource
+import com.saksham.eventpulse.data.sample.SampleData
+import com.saksham.eventpulse.domain.model.College
+import com.saksham.eventpulse.domain.model.Event
+import com.saksham.eventpulse.domain.model.EventCategory
+import com.saksham.eventpulse.domain.model.EventRegistration
+import com.saksham.eventpulse.domain.model.EventStatus
+import com.saksham.eventpulse.domain.model.FormField
+import com.saksham.eventpulse.domain.model.FormFieldType
+import com.saksham.eventpulse.domain.model.FormResponse
+import com.saksham.eventpulse.domain.model.RegistrationStatus
+import com.saksham.eventpulse.domain.repository.EventRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+class EventRepositoryFirebaseImpl(
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+) : EventRepository {
+
+    private val _events = MutableStateFlow<List<Event>>(SampleData.sampleEvents)
+    private val _savedEventIds = MutableStateFlow<Set<String>>(SampleData.sampleSavedEventIds.toSet())
+    private val _registrations = MutableStateFlow<List<EventRegistration>>(SampleData.sampleRegistrations.toList())
+
+    private val sampleColleges = listOf(
+        College("col_tech_uni", "Tech University", "TechUni", "USA"),
+        College("col_stanford", "Stanford University", "Stanford", "USA"),
+        College("col_mit", "Massachusetts Institute of Technology", "MIT", "USA"),
+        College("col_cambridge", "University of Cambridge", "Cambridge", "UK"),
+        College("col_iitd", "IIT Delhi", "IITD", "India"),
+        College("col_oxford", "University of Oxford", "Oxford", "UK"),
+        College("col_nus", "National University of Singapore", "NUS", "Singapore")
+    )
+
+    override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
+        return try {
+            val querySnapshot = firestore.collection("events").get().await()
+            val fetchedEvents = querySnapshot.documents.mapNotNull { doc ->
+                mapDocToEvent(doc.id, doc.data)
+            }
+
+            val finalEvents = if (fetchedEvents.isNotEmpty()) {
+                // Merge fetched events with sample events ensuring all items have valid data
+                val map = SampleData.sampleEvents.associateBy { it.id }.toMutableMap()
+                fetchedEvents.forEach { ev -> map[ev.id] = ev }
+                map.values.toList()
+            } else {
+                SampleData.sampleEvents
+            }
+
+            _events.value = finalEvents
+            Resource.Success(finalEvents)
+        } catch (e: Exception) {
+            Resource.Success(_events.value)
+        }
+    }
+
+    override fun observeEvents(universityName: String?): Flow<List<Event>> = _events.map { list ->
+        val cleanFilter = universityName?.trim().orEmpty()
+        if (cleanFilter.isBlank() || cleanFilter.equals("All Universities", ignoreCase = true)) {
+            list
+        } else {
+            list.filter { event ->
+                event.universityId.equals(cleanFilter, ignoreCase = true) ||
+                        event.universityName.equals(cleanFilter, ignoreCase = true)
+            }
+        }
+    }
+
+    override fun observeFeaturedEvents(universityName: String?): Flow<List<Event>> = observeEvents(universityName).map { list ->
+        list.filter { it.isFeatured }
+    }
+
+    override fun observeEventsByCategory(category: EventCategory, universityName: String?): Flow<List<Event>> = observeEvents(universityName).map { list ->
+        if (category == EventCategory.ALL) list
+        else list.filter { it.category == category }
+    }
+
+    override fun searchEvents(query: String, category: EventCategory?, universityName: String?): Flow<List<Event>> = observeEvents(universityName).map { list ->
+        list.filter { event ->
+            val matchesQuery = query.isBlank() ||
+                    event.title.contains(query, ignoreCase = true) ||
+                    event.organizerName.contains(query, ignoreCase = true) ||
+                    event.venue.contains(query, ignoreCase = true)
+            val matchesCategory = category == null || category == EventCategory.ALL || event.category == category
+            matchesQuery && matchesCategory
+        }
+    }
+
+    override suspend fun getEventById(eventId: String): Event? {
+        val cached = _events.value.find { it.id == eventId }
+        if (cached != null) return cached
+
+        return try {
+            val doc = firestore.collection("events").document(eventId).get().await()
+            if (doc.exists()) {
+                val ev = mapDocToEvent(doc.id, doc.data)
+                if (ev != null) {
+                    val current = _events.value.toMutableList()
+                    current.add(ev)
+                    _events.value = current
+                }
+                ev
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override suspend fun createEvent(event: Event): Resource<Event> {
+        val user = auth.currentUser ?: return Resource.Error("Authentication required.")
+        return try {
+            val eventId = if (event.id.isNotBlank()) event.id else "ev_${System.currentTimeMillis()}"
+            val formFieldsData = event.customFormFields.map { field ->
+                mapOf(
+                    "id" to field.id,
+                    "title" to field.title,
+                    "description" to field.description,
+                    "fieldType" to field.fieldType.name,
+                    "isRequired" to field.isRequired,
+                    "placeholder" to field.placeholder,
+                    "options" to field.options,
+                    "order" to field.order
+                )
+            }
+
+            val data = hashMapOf(
+                "title" to event.title,
+                "description" to event.description,
+                "posterUrl" to event.posterUrl,
+                "category" to event.category.name,
+                "organizerId" to user.uid,
+                "organizerName" to event.organizerName.ifBlank { "Campus Society" },
+                "universityId" to event.universityId,
+                "universityName" to event.universityName,
+                "venue" to event.venue,
+                "startTime" to event.startTime,
+                "endTime" to event.endTime,
+                "capacity" to event.capacity,
+                "registrationCount" to 0,
+                "price" to event.price,
+                "status" to event.status.name,
+                "isFeatured" to event.isFeatured,
+                "customFormFields" to formFieldsData,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+
+            firestore.collection("events").document(eventId).set(data).await()
+
+            val created = event.copy(id = eventId, organizerId = user.uid, registrationCount = 0)
+            val currentList = _events.value.toMutableList()
+            currentList.add(0, created)
+            _events.value = currentList
+
+            Resource.Success(created)
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Failed to create event in Firestore.")
+        }
+    }
+
+    override suspend fun updateEvent(event: Event): Resource<Event> {
+        if (auth.currentUser == null) return Resource.Error("Authentication required.")
+        return try {
+            val formFieldsData = event.customFormFields.map { field ->
+                mapOf(
+                    "id" to field.id,
+                    "title" to field.title,
+                    "description" to field.description,
+                    "fieldType" to field.fieldType.name,
+                    "isRequired" to field.isRequired,
+                    "placeholder" to field.placeholder,
+                    "options" to field.options,
+                    "order" to field.order
+                )
+            }
+
+            val updateData: Map<String, Any> = hashMapOf(
+                "title" to event.title,
+                "description" to event.description,
+                "posterUrl" to event.posterUrl,
+                "category" to event.category.name,
+                "venue" to event.venue,
+                "capacity" to (event.capacity ?: 0),
+                "price" to event.price,
+                "customFormFields" to formFieldsData,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            firestore.collection("events").document(event.id).update(updateData).await()
+
+            val currentList = _events.value.map { if (it.id == event.id) event else it }
+            _events.value = currentList
+            Resource.Success(event)
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Failed to update event.")
+        }
+    }
+
+    override suspend fun deleteEvent(eventId: String): Resource<Unit> {
+        return try {
+            firestore.collection("events").document(eventId).delete().await()
+            val currentList = _events.value.filterNot { it.id == eventId }
+            _events.value = currentList
+            Resource.Success(Unit)
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Failed to delete event.")
+        }
+    }
+
+    override fun observeSavedEventIds(): Flow<Set<String>> = _savedEventIds.asStateFlow()
+
+    override suspend fun refreshSavedEvents(): Resource<Set<String>> {
+        val user = auth.currentUser ?: return Resource.Success(_savedEventIds.value)
+        return try {
+            val snapshot = firestore.collection("users").document(user.uid)
+                .collection("savedEvents").get().await()
+
+            val set = snapshot.documents.map { it.id }.toSet()
+            _savedEventIds.value = set
+            Resource.Success(set)
+        } catch (e: Exception) {
+            Resource.Success(_savedEventIds.value)
+        }
+    }
+
+    override suspend fun toggleSaveEvent(eventId: String): Boolean {
+        val user = auth.currentUser
+        val currentSet = _savedEventIds.value.toMutableSet()
+        val isNowSaved = if (currentSet.contains(eventId)) {
+            currentSet.remove(eventId)
+            false
+        } else {
+            currentSet.add(eventId)
+            true
+        }
+        _savedEventIds.value = currentSet
+
+        if (user != null) {
+            try {
+                val docRef = firestore.collection("users").document(user.uid)
+                    .collection("savedEvents").document(eventId)
+                if (isNowSaved) {
+                    docRef.set(mapOf("eventId" to eventId, "savedAt" to FieldValue.serverTimestamp())).await()
+                } else {
+                    docRef.delete().await()
+                }
+            } catch (_: Exception) {}
+        }
+        return isNowSaved
+    }
+
+    override fun observeMyRegistrations(): Flow<List<EventRegistration>> = _registrations.asStateFlow()
+
+    override suspend fun refreshMyRegistrations(): Resource<List<EventRegistration>> {
+        val user = auth.currentUser ?: return Resource.Success(_registrations.value)
+        return try {
+            val snapshot = firestore.collection("registrations")
+                .whereEqualTo("userId", user.uid)
+                .get()
+                .await()
+
+            val fetched = snapshot.documents.mapNotNull { doc ->
+                mapDocToRegistration(doc.id, doc.data)
+            }
+
+            if (fetched.isNotEmpty()) {
+                _registrations.value = fetched
+            }
+            Resource.Success(_registrations.value)
+        } catch (e: Exception) {
+            Resource.Success(_registrations.value)
+        }
+    }
+
+    override suspend fun registerForEvent(
+        eventId: String,
+        userId: String,
+        name: String,
+        email: String,
+        formResponses: List<FormResponse>
+    ): Resource<EventRegistration> {
+        val currentUser = auth.currentUser ?: return Resource.Error("Authentication required to register.")
+
+        return try {
+            // Obtain fresh Firebase ID token
+            val idTokenResult = currentUser.getIdToken(false).await()
+            val idToken = idTokenResult.token
+
+            if (!idToken.isNullOrBlank()) {
+                com.saksham.eventpulse.data.remote.api.ApiClient.setAuthToken(idToken)
+            }
+
+            val formDtos = formResponses.map {
+                com.saksham.eventpulse.data.remote.dto.FormResponseDto(
+                    fieldId = it.fieldId,
+                    fieldTitle = it.fieldTitle,
+                    value = it.value
+                )
+            }
+            val requestBody = com.saksham.eventpulse.data.remote.dto.RegisterEventBackendRequestDto(formResponses = formDtos)
+
+            val response = com.saksham.eventpulse.data.remote.api.ApiClient.registrationApi.registerForEventBackend(eventId, requestBody)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dto = response.body()!!.data!!
+                val serverRegistration = EventRegistration(
+                    id = dto.id.ifBlank { "${eventId}_${currentUser.uid}" },
+                    eventId = dto.eventId.ifBlank { eventId },
+                    userId = dto.userId.ifBlank { currentUser.uid },
+                    studentName = name.ifBlank { currentUser.displayName ?: "Student" },
+                    studentEmail = email.ifBlank { currentUser.email ?: "" },
+                    ticketCode = dto.ticketCode,
+                    status = RegistrationStatus.CONFIRMED,
+                    checkedIn = dto.checkedIn,
+                    formResponses = formResponses
+                )
+
+                // Update local state for immediate UI reflection
+                val updatedList = _registrations.value.filterNot { it.eventId == eventId && it.userId == currentUser.uid }.toMutableList()
+                updatedList.add(0, serverRegistration)
+                _registrations.value = updatedList
+
+                // Increment local registration count on event
+                val updatedEvents = _events.value.map { ev ->
+                    if (ev.id == eventId) ev.copy(registrationCount = ev.registrationCount + 1)
+                    else ev
+                }
+                _events.value = updatedEvents
+
+                Resource.Success(serverRegistration)
+            } else {
+                val errorMsg = com.saksham.eventpulse.data.remote.dto.parseApiError(response)
+                Resource.Error(errorMsg)
+            }
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Registration failed.")
+        }
+    }
+
+    override suspend fun cancelRegistration(eventId: String, userId: String): Resource<Unit> {
+        val currentUser = auth.currentUser ?: return Resource.Error("Authentication required.")
+
+        return try {
+            val tokenResult = currentUser.getIdToken(false).await()
+            val idToken = tokenResult.token
+
+            if (!idToken.isNullOrBlank()) {
+                com.saksham.eventpulse.data.remote.api.ApiClient.setAuthToken(idToken)
+            }
+
+            val response = com.saksham.eventpulse.data.remote.api.ApiClient.registrationApi.cancelRegistrationBackend(eventId)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val updated = _registrations.value.map { reg ->
+                    if (reg.eventId == eventId && reg.userId == currentUser.uid) reg.copy(status = RegistrationStatus.CANCELLED)
+                    else reg
+                }
+                _registrations.value = updated
+                Resource.Success(Unit)
+            } else {
+                val errorMsg = com.saksham.eventpulse.data.remote.dto.parseApiError(response)
+                Resource.Error(errorMsg)
+            }
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Cancellation failed.")
+        }
+    }
+
+    override suspend fun getRegistrationForEvent(eventId: String, userId: String): EventRegistration? {
+        return _registrations.value.find {
+            it.eventId == eventId && (it.userId == userId || userId.isBlank()) && it.status == RegistrationStatus.CONFIRMED
+        }
+    }
+
+    override suspend fun getRegistrationsForEvent(eventId: String): Resource<List<EventRegistration>> {
+        return try {
+            val snapshot = firestore.collection("registrations")
+                .whereEqualTo("eventId", eventId)
+                .get()
+                .await()
+
+            val list = snapshot.documents.mapNotNull { doc ->
+                mapDocToRegistration(doc.id, doc.data)
+            }
+
+            Resource.Success(list)
+        } catch (e: Exception) {
+            val localList = _registrations.value.filter { it.eventId == eventId }
+            Resource.Success(localList)
+        }
+    }
+
+    override suspend fun checkInAttendee(ticketCode: String): Resource<EventRegistration> {
+        val currentUser = auth.currentUser ?: return Resource.Error("Authentication required to perform check-in.")
+
+        return try {
+            val tokenResult = currentUser.getIdToken(false).await()
+            val idToken = tokenResult.token
+
+            if (!idToken.isNullOrBlank()) {
+                com.saksham.eventpulse.data.remote.api.ApiClient.setAuthToken(idToken)
+            }
+
+            val localReg = _registrations.value.find { it.ticketCode == ticketCode }
+            val eventId = localReg?.eventId ?: "ev_01"
+
+            val requestBody = com.saksham.eventpulse.data.remote.dto.CheckInRequestDto(ticketCode = ticketCode)
+            val response = com.saksham.eventpulse.data.remote.api.ApiClient.registrationApi.checkInAttendeeBackend(eventId, requestBody)
+
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dto = response.body()!!.data!!
+                val checkedInReg = EventRegistration(
+                    id = dto.id.ifBlank { localReg?.id ?: "reg_${System.currentTimeMillis()}" },
+                    eventId = dto.eventId.ifBlank { eventId },
+                    userId = dto.userId.ifBlank { localReg?.userId ?: "" },
+                    studentName = localReg?.studentName ?: "Student",
+                    studentEmail = localReg?.studentEmail ?: "",
+                    ticketCode = dto.ticketCode.ifBlank { ticketCode },
+                    status = RegistrationStatus.CONFIRMED,
+                    checkedIn = true,
+                    checkedInAt = System.currentTimeMillis()
+                )
+
+                // Update local state
+                val updatedList = _registrations.value.map { reg ->
+                    if (reg.ticketCode == ticketCode) reg.copy(checkedIn = true, checkedInAt = System.currentTimeMillis())
+                    else reg
+                }
+                _registrations.value = updatedList
+
+                Resource.Success(checkedInReg)
+            } else {
+                val errorMsg = com.saksham.eventpulse.data.remote.dto.parseApiError(response)
+                Resource.Error(errorMsg)
+            }
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Check-in failed.")
+        }
+    }
+
+    override suspend fun getColleges(): Resource<List<College>> {
+        return try {
+            val snapshot = firestore.collection("colleges").get().await()
+            val fetchedColleges = snapshot.documents.mapNotNull { doc ->
+                mapDocToCollege(doc.id, doc.data)
+            }.filter { it.isActive }
+
+            if (fetchedColleges.isNotEmpty()) {
+                android.util.Log.d("CollegeDirectory", "Loaded ${fetchedColleges.size} active colleges from LIVE_FIRESTORE")
+                Resource.Success(fetchedColleges)
+            } else {
+                android.util.Log.d("CollegeDirectory", "Loaded ${sampleColleges.size} colleges from SAMPLE_FALLBACK (Firestore empty)")
+                Resource.Success(sampleColleges)
+            }
+        } catch (e: Exception) {
+            android.util.Log.d("CollegeDirectory", "Loaded ${sampleColleges.size} colleges from SAMPLE_FALLBACK (Firestore exception)")
+            Resource.Success(sampleColleges)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun mapDocToCollege(id: String, data: Map<String, Any>?): College? {
+        if (data == null) return null
+        return try {
+            val name = data["name"] as? String ?: return null
+            val shortName = data["shortName"] as? String ?: name
+            val country = data["country"] as? String ?: "Global"
+            val logoUrl = data["logoUrl"] as? String
+            val isVerified = data["isVerified"] as? Boolean ?: true
+            val aliases = (data["aliases"] as? List<String>) ?: emptyList()
+            val location = data["location"] as? String ?: country
+            val website = data["website"] as? String
+            val emailDomains = (data["emailDomains"] as? List<String>) ?: emptyList()
+            val isActive = data["isActive"] as? Boolean ?: true
+
+            College(
+                id = id,
+                name = name,
+                shortName = shortName,
+                country = country,
+                logoUrl = logoUrl,
+                isVerified = isVerified,
+                aliases = aliases,
+                location = location,
+                website = website,
+                emailDomains = emailDomains,
+                isActive = isActive
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun mapDocToEvent(id: String, data: Map<String, Any>?): Event? {
+        if (data == null) return null
+        return try {
+            val title = data["title"] as? String ?: return null
+            val description = data["description"] as? String ?: ""
+            val posterUrl = data["posterUrl"] as? String ?: ""
+            val categoryStr = data["category"] as? String ?: "OTHER"
+            val category = try { EventCategory.valueOf(categoryStr.uppercase()) } catch (_: Exception) { EventCategory.OTHER }
+            val organizerId = data["organizerId"] as? String ?: ""
+            val organizerName = data["organizerName"] as? String ?: "Campus Society"
+            val universityId = data["universityId"] as? String ?: "col_tech_uni"
+            val universityName = data["universityName"] as? String ?: "Tech University"
+            val venue = data["venue"] as? String ?: ""
+            val capacity = (data["capacity"] as? Number)?.toInt()
+            val regCount = (data["registrationCount"] as? Number)?.toInt() ?: 0
+            val price = (data["price"] as? Number)?.toDouble() ?: 0.0
+
+            val customFieldsList = (data["customFormFields"] as? List<Map<String, Any>>)?.mapNotNull { map ->
+                val fId = map["id"] as? String ?: return@mapNotNull null
+                val fTitle = map["title"] as? String ?: ""
+                val fDesc = map["description"] as? String ?: ""
+                val fTypeStr = map["fieldType"] as? String ?: "SHORT_TEXT"
+                val fType = try { FormFieldType.valueOf(fTypeStr.uppercase()) } catch (_: Exception) { FormFieldType.SHORT_TEXT }
+                val fReq = map["isRequired"] as? Boolean ?: true
+                val fPlace = map["placeholder"] as? String ?: ""
+                val fOpts = map["options"] as? List<String> ?: emptyList()
+
+                FormField(fId, fTitle, fDesc, fType, fReq, fPlace, fOpts)
+            } ?: emptyList()
+
+            Event(
+                id = id,
+                title = title,
+                description = description,
+                posterUrl = posterUrl,
+                category = category,
+                organizerId = organizerId,
+                organizerName = organizerName,
+                universityId = universityId,
+                universityName = universityName,
+                venue = venue,
+                capacity = capacity,
+                registrationCount = regCount,
+                price = price,
+                customFormFields = customFieldsList,
+                status = EventStatus.PUBLISHED
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun mapDocToRegistration(id: String, data: Map<String, Any>?): EventRegistration? {
+        if (data == null) return null
+        return try {
+            val eventId = data["eventId"] as? String ?: return null
+            val userId = data["userId"] as? String ?: ""
+            val studentName = data["studentName"] as? String ?: ""
+            val studentEmail = data["studentEmail"] as? String ?: ""
+            val ticketCode = data["ticketCode"] as? String ?: ""
+            val checkedIn = data["checkedIn"] as? Boolean ?: false
+
+            val responsesList = (data["formResponses"] as? List<Map<String, Any>>)?.mapNotNull { map ->
+                val fId = map["fieldId"] as? String ?: return@mapNotNull null
+                val fTitle = map["fieldTitle"] as? String ?: ""
+                val valStr = map["value"] as? String ?: ""
+                FormResponse(fId, fTitle, valStr)
+            } ?: emptyList()
+
+            EventRegistration(
+                id = id,
+                eventId = eventId,
+                userId = userId,
+                studentName = studentName,
+                studentEmail = studentEmail,
+                ticketCode = ticketCode,
+                status = RegistrationStatus.CONFIRMED,
+                checkedIn = checkedIn,
+                formResponses = responsesList
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+}

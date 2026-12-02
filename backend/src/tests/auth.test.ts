@@ -1,6 +1,8 @@
 import { generateAccessToken, generateRefreshToken, verifyAccessToken, verifyRefreshToken } from '../utils/jwt';
 import { hashToken, generateSecureTicketCode } from '../utils/crypto';
 import bcrypt from 'bcryptjs';
+import { login } from '../controllers/auth.controller';
+import { prisma } from '../utils/prisma';
 
 describe('Correction Phase: Security, Concurrency, Authorization & Rotation Tests', () => {
 
@@ -159,5 +161,86 @@ describe('Correction Phase: Security, Concurrency, Authorization & Rotation Test
 
     // Super Admin attempts to edit event -> Allowed
     expect(canModifyEvent('admin_super', 'SUPER_ADMIN')).toBe(true);
+  });
+
+  test('6. Bcrypt Timing Equalization: Unknown Email Login Executes Dummy Bcrypt Comparison', async () => {
+    const compareSpy = jest.spyOn(bcrypt, 'compare');
+
+    let responseStatus = 0;
+    let responseBody: any = null;
+    const res: any = {
+      status: (code: number) => {
+        responseStatus = code;
+        return res;
+      },
+      json: (data: any) => {
+        responseBody = data;
+        return res;
+      }
+    };
+
+    const reqUnknown: any = {
+      body: {
+        email: 'nonexistent_user_for_bcrypt_timing_test@example.com',
+        password: 'Password123!'
+      }
+    };
+
+    jest.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce(null);
+
+    await login(reqUnknown, res);
+
+    expect(compareSpy).toHaveBeenCalled();
+    const lastCallArgs = compareSpy.mock.calls[compareSpy.mock.calls.length - 1];
+    expect(lastCallArgs[0]).toBe('Password123!');
+    expect(lastCallArgs[1]).toMatch(/^\$2[ab]\$10\$/);
+
+    expect(responseStatus).toBe(401);
+    expect(responseBody).toEqual({
+      success: false,
+      message: 'Invalid email or password'
+    });
+
+    compareSpy.mockRestore();
+    jest.restoreAllMocks();
+  });
+
+  test('7. Identical Response Status and Body for Unknown Email and Incorrect Password', async () => {
+    let statusUnknown = 0;
+    let bodyUnknown: any = null;
+    const resUnknown: any = {
+      status: (c: number) => { statusUnknown = c; return resUnknown; },
+      json: (b: any) => { bodyUnknown = b; return resUnknown; }
+    };
+    jest.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce(null);
+    await login({ body: { email: 'unknown_user_999@test.com', password: 'wrongpassword' } } as any, resUnknown);
+
+    let statusWrongPass = 0;
+    let bodyWrongPass: any = null;
+    const resWrongPass: any = {
+      status: (c: number) => { statusWrongPass = c; return resWrongPass; },
+      json: (b: any) => { bodyWrongPass = b; return resWrongPass; }
+    };
+
+    const dummyUserPasswordHash = await bcrypt.hash('correctpassword', 10);
+    jest.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 'user_123',
+      fullName: 'Real User',
+      email: 'realuser@test.com',
+      passwordHash: dummyUserPasswordHash,
+      universityId: null,
+      department: null,
+      role: 'STUDENT',
+      isEmailVerified: true
+    } as any);
+
+    await login({ body: { email: 'realuser@test.com', password: 'wrongpassword' } } as any, resWrongPass);
+
+    expect(statusUnknown).toBe(401);
+    expect(statusWrongPass).toBe(401);
+    expect(bodyUnknown).toEqual(bodyWrongPass);
+    expect(bodyUnknown).toEqual({ success: false, message: 'Invalid email or password' });
+
+    jest.restoreAllMocks();
   });
 });

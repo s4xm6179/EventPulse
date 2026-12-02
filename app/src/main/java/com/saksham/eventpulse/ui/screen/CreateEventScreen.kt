@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.domain.model.AppNotification
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
 import com.saksham.eventpulse.domain.model.EventStatus
+import com.saksham.eventpulse.domain.model.FormField
+import com.saksham.eventpulse.domain.model.FormFieldType
 import com.saksham.eventpulse.domain.model.NotificationType
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
@@ -65,6 +71,16 @@ fun CreateEventScreen(
     var requirements by remember { mutableStateOf("Bring valid student ID") }
     var rules by remember { mutableStateOf("Respect campus code of conduct") }
 
+    var customFormFields by remember {
+        mutableStateOf(
+            listOf(
+                FormField("f_1", "T-Shirt Size / Food Preference", "Select your size & dietary preference", FormFieldType.SINGLE_CHOICE, true, "", listOf("Small", "Medium", "Large", "XL", "Vegetarian", "Non-Veg")),
+                FormField("f_2", "GitHub Profile or Portfolio Link", "Link to your projects", FormFieldType.URL, false, "https://github.com/...", emptyList())
+            )
+        )
+    }
+
+    var newQuestionTitle by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -204,14 +220,88 @@ fun CreateEventScreen(
                 placeholder = "Standard event conduct applies"
             )
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "📋 Custom Registration Questions Builder",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = PrimaryViolet
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            customFormFields.forEachIndexed { index, field ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Q${index + 1}: ${field.title}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = {
+                                customFormFields = customFormFields.filterIndexed { i, _ -> i != index }
+                            }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete Question", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        Text(text = "Type: ${field.fieldType.displayName} | Required: ${field.isRequired}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PulseTextField(
+                    value = newQuestionTitle,
+                    onValueChange = { newQuestionTitle = it },
+                    label = "Add Custom Question Title",
+                    placeholder = "e.g. Year of Study, Laptop Brand",
+                    modifier = Modifier.weight(1f)
+                )
+                PulseButton(
+                    text = "+ Add",
+                    onClick = {
+                        if (newQuestionTitle.isNotBlank()) {
+                            val newField = FormField(
+                                id = "f_${System.currentTimeMillis()}",
+                                title = newQuestionTitle.trim(),
+                                fieldType = FormFieldType.SHORT_TEXT,
+                                isRequired = true
+                            )
+                            customFormFields = customFormFields + newField
+                            newQuestionTitle = ""
+                        }
+                    },
+                    modifier = Modifier.width(90.dp).height(48.dp)
+                )
+            }
+
             Spacer(modifier = Modifier.height(28.dp))
 
             PulseButton(
                 text = "Publish Campus Event 🚀",
                 isLoading = isLoading,
                 onClick = {
+                    val parsedCapacity = capacityText.toIntOrNull()
+                    val parsedPrice = priceText.toDoubleOrNull()
+
                     if (title.isBlank() || venue.isBlank() || description.isBlank()) {
-                        errorMessage = "Please fill in title, venue and description."
+                        errorMessage = "Please fill in title, venue, and description."
+                        return@PulseButton
+                    }
+                    if (parsedCapacity == null || parsedCapacity <= 0) {
+                        errorMessage = "Capacity must be a positive number greater than zero."
+                        return@PulseButton
+                    }
+                    if (parsedPrice == null || parsedPrice < 0.0) {
+                        errorMessage = "Price cannot be negative."
                         return@PulseButton
                     }
 
@@ -225,32 +315,42 @@ fun CreateEventScreen(
                             description = description.trim(),
                             posterUrl = posterUrl.ifBlank { "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000" },
                             organizerName = user.fullName.ifBlank { "Campus Society" },
-                            universityName = user.universityName,
-                            capacity = capacityText.toIntOrNull() ?: 200,
-                            price = priceText.toDoubleOrNull() ?: 0.0,
+                            universityId = if (user.primaryCollegeId.isNotBlank()) user.primaryCollegeId else user.universityId,
+                            universityName = if (user.primaryCollegeName.isNotBlank()) user.primaryCollegeName else user.universityName,
+                            capacity = parsedCapacity,
+                            price = parsedPrice,
                             startTime = currentTime + 172800000L, // 2 days later
                             endTime = currentTime + 187200000L,
+                            registrationDeadline = currentTime + 86400000L, // 1 day later
                             requirements = requirements.split(",").map { it.trim() }.filter { it.isNotBlank() },
                             rules = rules.trim(),
+                            customFormFields = customFormFields,
                             status = EventStatus.PUBLISHED,
                             isFeatured = true
                         )
 
-                        eventRepository.createEvent(newEvent)
-
-                        userRepository.addNotification(
-                            AppNotification(
-                                id = "notif_${System.currentTimeMillis()}",
-                                userId = user.uid,
-                                title = "Event Published!",
-                                message = "Your event '${newEvent.title}' is now live for ${newEvent.universityName} students.",
-                                type = NotificationType.EVENT_UPDATE,
-                                eventId = newEvent.id
-                            )
-                        )
-
-                        isLoading = false
-                        onEventCreated()
+                        when (val result = eventRepository.createEvent(newEvent)) {
+                            is Resource.Success -> {
+                                val created = result.data!!
+                                userRepository.addNotification(
+                                    AppNotification(
+                                        id = "notif_${System.currentTimeMillis()}",
+                                        userId = user.uid,
+                                        title = "Event Published!",
+                                        message = "Your event '${created.title}' is now live for ${created.universityName} students.",
+                                        type = NotificationType.EVENT_UPDATE,
+                                        eventId = created.id
+                                    )
+                                )
+                                isLoading = false
+                                onEventCreated()
+                            }
+                            is Resource.Error -> {
+                                isLoading = false
+                                errorMessage = result.message ?: "Failed to create event."
+                            }
+                            is Resource.Loading -> {}
+                        }
                     }
                 }
             )

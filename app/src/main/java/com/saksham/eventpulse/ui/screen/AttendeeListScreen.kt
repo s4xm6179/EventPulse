@@ -14,18 +14,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.saksham.eventpulse.core.DateUtils
+import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventRegistration
 import com.saksham.eventpulse.domain.repository.EventRepository
@@ -57,12 +60,24 @@ fun AttendeeListScreen(
 ) {
     var event by remember { mutableStateOf<Event?>(null) }
     var registrations by remember { mutableStateOf<List<EventRegistration>>(emptyList()) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+    var selectedRegForResponses by remember { mutableStateOf<EventRegistration?>(null) }
     val scope = rememberCoroutineScope()
 
     fun loadData() {
         scope.launch {
             event = eventRepository.getEventById(eventId)
-            registrations = eventRepository.getRegistrationsForEvent(eventId)
+            when (val result = eventRepository.getRegistrationsForEvent(eventId)) {
+                is Resource.Success -> {
+                    registrations = result.data ?: emptyList()
+                    errorMessage = null
+                }
+                is Resource.Error -> {
+                    errorMessage = result.message ?: "Failed to load attendees."
+                }
+                is Resource.Loading -> {}
+            }
         }
     }
 
@@ -103,7 +118,25 @@ fun AttendeeListScreen(
             }
         }
 
-        if (registrations.isEmpty()) {
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
+        }
+
+        if (successMessage != null) {
+            Text(
+                text = successMessage!!,
+                color = StatusSuccess,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
+        }
+
+        if (registrations.isEmpty() && errorMessage == null) {
             EmptyState(
                 title = "No Registered Attendees Yet",
                 subtitle = "When students register for this event, their tickets will appear here for check-in."
@@ -120,76 +153,131 @@ fun AttendeeListScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(PrimaryViolet.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = reg.studentName.take(1).uppercase(),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = PrimaryViolet
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = reg.studentName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Text(
-                                    text = reg.studentEmail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Pass: ${reg.ticketCode}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = PrimaryViolet
-                                )
-                            }
-
-                            if (reg.checkedIn) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = StatusSuccess,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(PrimaryViolet.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
-                                        text = "In",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = StatusSuccess
+                                        text = reg.studentName.ifBlank { "Student" }.take(1).uppercase(),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = PrimaryViolet
                                     )
                                 }
-                            } else {
-                                PulseButton(
-                                    text = "Check In",
-                                    onClick = {
-                                        scope.launch {
-                                            eventRepository.checkInAttendee(reg.ticketCode)
-                                            loadData()
-                                        }
-                                    },
-                                    modifier = Modifier.width(100.dp).height(38.dp)
-                                )
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = reg.studentName.ifBlank { "Registered Student" },
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                    Text(
+                                        text = reg.studentEmail.ifBlank { "student@university.edu" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Pass: ${reg.ticketCode}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = PrimaryViolet
+                                    )
+                                }
+
+                                if (reg.checkedIn) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = StatusSuccess,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "In",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = StatusSuccess
+                                        )
+                                    }
+                                } else {
+                                    PulseButton(
+                                        text = "Check In",
+                                        onClick = {
+                                            scope.launch {
+                                                when (val checkInRes = eventRepository.checkInAttendee(reg.ticketCode)) {
+                                                    is Resource.Success -> {
+                                                        successMessage = "Check-in successful!"
+                                                        errorMessage = null
+                                                        loadData()
+                                                    }
+                                                    is Resource.Error -> {
+                                                        errorMessage = checkInRes.message ?: "Check-in failed."
+                                                        successMessage = null
+                                                    }
+                                                    is Resource.Loading -> {}
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.width(100.dp).height(38.dp)
+                                    )
+                                }
+                            }
+
+                            if (reg.formResponses.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TextButton(
+                                    onClick = { selectedRegForResponses = reg },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text("📋 View Form Answers (${reg.formResponses.size})", style = MaterialTheme.typography.labelSmall, color = PrimaryViolet)
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (selectedRegForResponses != null) {
+            val reg = selectedRegForResponses!!
+            AlertDialog(
+                onDismissRequest = { selectedRegForResponses = null },
+                title = { Text("📋 Form Answers - ${reg.studentName}") },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        if (reg.formResponses.isEmpty()) {
+                            Text(text = "No custom form answers submitted.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            reg.formResponses.forEach { resp ->
+                                Text(
+                                    text = resp.fieldTitle,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = resp.value.ifBlank { "(No answer provided)" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = PrimaryViolet
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    PulseButton(
+                        text = "Close",
+                        onClick = { selectedRegForResponses = null },
+                        modifier = Modifier.width(90.dp)
+                    )
+                }
+            )
         }
     }
 }

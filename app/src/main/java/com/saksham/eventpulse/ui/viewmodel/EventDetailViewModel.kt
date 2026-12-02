@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventRegistration
+import com.saksham.eventpulse.domain.model.FormResponse
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,13 +65,13 @@ class EventDetailViewModel(
         }
     }
 
-    fun registerForEvent() {
+    fun registerForEvent(formResponses: List<FormResponse> = emptyList()) {
         val event = _uiState.value.event ?: return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isRegistering = true, errorMessage = null)
             val user = userRepository.observeCurrentUser().first()
 
-            when (val result = eventRepository.registerForEvent(event.id, user.uid, user.fullName, user.email)) {
+            when (val result = eventRepository.registerForEvent(event.id, user.uid, user.fullName, user.email, formResponses)) {
                 is Resource.Success -> {
                     val updatedEvent = eventRepository.getEventById(event.id)
                     _uiState.value = _uiState.value.copy(

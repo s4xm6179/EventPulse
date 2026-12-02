@@ -24,8 +24,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.saksham.eventpulse.core.UserPreferences
 import com.saksham.eventpulse.data.remote.CloudSyncEngine
+import com.saksham.eventpulse.data.repository.EventRepositoryFirebaseImpl
 import com.saksham.eventpulse.data.repository.EventRepositoryImpl
+import com.saksham.eventpulse.data.repository.UserRepositoryFirebaseImpl
 import com.saksham.eventpulse.data.repository.UserRepositoryImpl
+import com.saksham.eventpulse.domain.repository.EventRepository
+import com.saksham.eventpulse.domain.repository.UserRepository
 import com.saksham.eventpulse.ui.components.PulseBottomNavigation
 import com.saksham.eventpulse.ui.navigation.Screen
 import com.saksham.eventpulse.ui.screen.AttendeeListScreen
@@ -55,11 +59,38 @@ import com.saksham.eventpulse.ui.viewmodel.SimpleViewModelFactory
 fun EventPulseApp() {
     val context = LocalContext.current
 
-    // Core Dependencies Singleton Container (Clean Repository Abstraction)
+    // Core Dependencies Singleton Container (Clean Repository Abstraction with Provider Toggle)
     val userPreferences = remember { UserPreferences(context) }
     val cloudSyncEngine = remember { CloudSyncEngine(context) }
-    val eventRepository = remember { EventRepositoryImpl() }
-    val userRepository = remember { UserRepositoryImpl() }
+    
+    // Controlled Provider Switch for Firebase Authentication & Firestore Data
+    val USE_FIREBASE_AUTH = true
+    val USE_FIREBASE_DATA = true
+
+    val eventRepository: EventRepository = remember(USE_FIREBASE_DATA) {
+        if (USE_FIREBASE_DATA) {
+            EventRepositoryFirebaseImpl()
+        } else {
+            EventRepositoryImpl()
+        }
+    }
+
+    val userRepository: UserRepository = remember(USE_FIREBASE_AUTH) {
+        if (USE_FIREBASE_AUTH) {
+            UserRepositoryFirebaseImpl(userPreferences)
+        } else {
+            UserRepositoryImpl(userPreferences)
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val restored = userRepository.restoreSession()
+        if (restored) {
+            eventRepository.refreshEvents()
+            eventRepository.refreshSavedEvents()
+            eventRepository.refreshMyRegistrations()
+        }
+    }
 
     val isDarkMode by userPreferences.isDarkMode.collectAsState(initial = false)
     val isOnboardingCompleted by userPreferences.isOnboardingCompleted.collectAsState(initial = false)
@@ -154,13 +185,6 @@ fun EventPulseApp() {
                         homeViewModel = homeViewModel,
                         onEventClick = { eventId ->
                             navController.navigate(Screen.EventDetail.createRoute(eventId))
-                        },
-                        onExploreClick = {
-                            navController.navigate(Screen.Explore.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
                         },
                         onNotificationsClick = {
                             navController.navigate(Screen.Notifications.route)

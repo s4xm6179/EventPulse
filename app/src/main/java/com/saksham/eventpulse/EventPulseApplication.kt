@@ -5,11 +5,21 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.google.firebase.FirebaseApp
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.IOException
 
 class EventPulseApplication : Application(), ImageLoaderFactory {
+
+    override fun onCreate() {
+        super.onCreate()
+        try {
+            FirebaseApp.initializeApp(this)
+        } catch (_: Exception) {
+            // Safe fallback if Firebase is already initialized via ContentProvider
+        }
+    }
 
     override fun newImageLoader(): ImageLoader {
         val safeOkHttpClient = OkHttpClient.Builder()

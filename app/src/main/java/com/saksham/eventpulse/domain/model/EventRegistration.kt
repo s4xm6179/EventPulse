@@ -16,5 +16,6 @@ data class EventRegistration(
     val ticketCode: String = "",
     val status: RegistrationStatus = RegistrationStatus.CONFIRMED,
     val checkedIn: Boolean = false,
-    val checkedInAt: Long? = null
+    val checkedInAt: Long? = null,
+    val formResponses: List<FormResponse> = emptyList()
 )

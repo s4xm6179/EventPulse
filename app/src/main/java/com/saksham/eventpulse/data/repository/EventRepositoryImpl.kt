@@ -1,6 +1,13 @@
 package com.saksham.eventpulse.data.repository
 
 import com.saksham.eventpulse.core.Resource
+import com.saksham.eventpulse.data.remote.api.ApiClient
+import com.saksham.eventpulse.data.remote.dto.CheckInRequestDto
+import com.saksham.eventpulse.data.remote.dto.CreateEventRequestDto
+import com.saksham.eventpulse.data.remote.dto.RegisterEventRequestDto
+import com.saksham.eventpulse.data.remote.dto.ToggleSaveRequestDto
+import com.saksham.eventpulse.data.remote.dto.parseApiError
+import com.saksham.eventpulse.data.remote.dto.toDomain
 import com.saksham.eventpulse.data.sample.SampleData
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
@@ -11,13 +18,100 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.util.UUID
+
+fun formatEpochToIso(epochMillis: Long): String {
+    val time = if (epochMillis <= 0L) System.currentTimeMillis() else epochMillis
+    return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        java.time.Instant.ofEpochMilli(time).toString()
+    } else {
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(time))
+    }
+}
 
 class EventRepositoryImpl : EventRepository {
 
-    private val _events = MutableStateFlow(SampleData.sampleEvents)
-    private val _savedEventIds = MutableStateFlow(SampleData.sampleSavedEventIds.toSet())
-    private val _registrations = MutableStateFlow(SampleData.sampleRegistrations.toList())
+    private val _events = MutableStateFlow<List<Event>>(SampleData.sampleEvents)
+    private val _savedEventIds = MutableStateFlow<Set<String>>(SampleData.sampleSavedEventIds.toSet())
+    private val _registrations = MutableStateFlow<List<EventRegistration>>(SampleData.sampleRegistrations.toList())
+
+    override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
+        return try {
+            val response = ApiClient.eventApi.getEvents(
+                universityName = if (universityName.isNullOrBlank() || universityName == "All Universities") null else universityName
+            )
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dtos = response.body()!!.data ?: emptyList()
+                val domainEvents = dtos.map { it.toDomain() }
+                _events.value = domainEvents
+                Resource.Success(domainEvents)
+            } else {
+                val err = parseApiError(response)
+                Resource.Error(err)
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to load events from backend.")
+        }
+    }
+
+    override suspend fun refreshSavedEvents(): Resource<Set<String>> {
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Success(_savedEventIds.value)
+        }
+        return try {
+            val response = ApiClient.profileApi.getSavedEvents()
+            if (response.isSuccessful && response.body()?.success == true) {
+                val savedList = response.body()!!.data ?: emptyList()
+                val set = savedList.toSet()
+                _savedEventIds.value = set
+                Resource.Success(set)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Error fetching saved events.")
+        }
+    }
+
+    override suspend fun refreshMyRegistrations(): Resource<List<EventRegistration>> {
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Success(_registrations.value)
+        }
+        return try {
+            val response = ApiClient.registrationApi.getMyRegistrations()
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dtos = response.body()!!.data ?: emptyList()
+                val domainRegistrations = dtos.map { it.toDomain() }
+                _registrations.value = domainRegistrations
+
+                // Sync embedded event details from backend registration payloads
+                val embeddedEvents = dtos.mapNotNull { it.event?.toDomain() }
+                if (embeddedEvents.isNotEmpty()) {
+                    val currentMap = _events.value.associateBy { it.id }.toMutableMap()
+                    embeddedEvents.forEach { ev -> currentMap[ev.id] = ev }
+                    _events.value = currentMap.values.toList()
+                }
+
+                Resource.Success(domainRegistrations)
+            } else {
+                val err = parseApiError(response)
+                Resource.Error(err)
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to fetch registrations.")
+        }
+    }
 
     override fun observeEvents(universityName: String?): Flow<List<Event>> = _events.map { list ->
         if (universityName.isNullOrEmpty() || universityName == "All Universities") list
@@ -46,34 +140,142 @@ class EventRepositoryImpl : EventRepository {
     }
 
     override suspend fun getEventById(eventId: String): Event? {
-        return _events.value.find { it.id == eventId }
+        val cached = _events.value.find { it.id == eventId }
+        if (cached != null) return cached
+
+        return try {
+            val response = ApiClient.eventApi.getEventById(eventId)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val domainEvent = response.body()!!.data!!.toDomain()
+                val current = _events.value.toMutableList()
+                current.add(domainEvent)
+                _events.value = current
+                domainEvent
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override suspend fun createEvent(event: Event): Resource<Event> {
-        val newId = if (event.id.isBlank()) "event_${UUID.randomUUID().toString().take(8)}" else event.id
-        val newEvent = event.copy(
-            id = newId,
-            createdAt = System.currentTimeMillis(),
-            updatedAt = System.currentTimeMillis()
-        )
-        val updatedList = _events.value.toMutableList()
-        updatedList.add(0, newEvent)
-        _events.value = updatedList
-        return Resource.Success(newEvent)
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to create event.")
+        }
+
+        return try {
+            val request = CreateEventRequestDto(
+                title = event.title,
+                description = event.description,
+                posterUrl = event.posterUrl,
+                category = event.category.name,
+                venue = event.venue,
+                startTime = formatEpochToIso(event.startTime),
+                endTime = formatEpochToIso(event.endTime),
+                capacity = event.capacity,
+                price = event.price,
+                visibility = "COLLEGE_ONLY",
+                requirements = event.requirements,
+                rules = event.rules
+            )
+            val response = ApiClient.eventApi.createEvent(request)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val createdEvent = response.body()!!.data!!.toDomain()
+                val currentList = _events.value.toMutableList()
+                currentList.add(0, createdEvent)
+                _events.value = currentList
+                Resource.Success(createdEvent)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to create event.")
+        }
     }
 
     override suspend fun updateEvent(event: Event): Resource<Event> {
-        val updatedList = _events.value.map { e ->
-            if (e.id == event.id) event.copy(updatedAt = System.currentTimeMillis())
-            else e
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to update event.")
         }
-        _events.value = updatedList
-        return Resource.Success(event)
+
+        return try {
+            val request = CreateEventRequestDto(
+                title = event.title,
+                description = event.description,
+                posterUrl = event.posterUrl,
+                category = event.category.name,
+                venue = event.venue,
+                startTime = formatEpochToIso(event.startTime),
+                endTime = formatEpochToIso(event.endTime),
+                capacity = event.capacity,
+                price = event.price,
+                visibility = "COLLEGE_ONLY",
+                requirements = event.requirements,
+                rules = event.rules
+            )
+            val response = ApiClient.eventApi.updateEvent(event.id, request)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val updated = response.body()!!.data!!.toDomain()
+                val currentList = _events.value.map { if (it.id == event.id) updated else it }
+                _events.value = currentList
+                Resource.Success(updated)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to update event.")
+        }
+    }
+
+    override suspend fun deleteEvent(eventId: String): Resource<Unit> {
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to delete event.")
+        }
+
+        return try {
+            val response = ApiClient.eventApi.deleteEvent(eventId)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val currentList = _events.value.filterNot { it.id == eventId }
+                _events.value = currentList
+                Resource.Success(Unit)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to delete event.")
+        }
     }
 
     override fun observeSavedEventIds(): Flow<Set<String>> = _savedEventIds.asStateFlow()
 
     override suspend fun toggleSaveEvent(eventId: String): Boolean {
+        return try {
+            val response = ApiClient.profileApi.toggleSaveEvent(ToggleSaveRequestDto(eventId))
+            if (response.isSuccessful && response.body()?.success == true) {
+                val isSaved = response.body()!!.data?.isSaved ?: false
+                val currentSet = _savedEventIds.value.toMutableSet()
+                if (isSaved) currentSet.add(eventId) else currentSet.remove(eventId)
+                _savedEventIds.value = currentSet
+                isSaved
+            } else {
+                toggleSaveLocal(eventId)
+            }
+        } catch (e: Exception) {
+            toggleSaveLocal(eventId)
+        }
+    }
+
+    private fun toggleSaveLocal(eventId: String): Boolean {
         val currentSet = _savedEventIds.value.toMutableSet()
         val isNowSaved = if (currentSet.contains(eventId)) {
             currentSet.remove(eventId)
@@ -92,96 +294,141 @@ class EventRepositoryImpl : EventRepository {
         eventId: String,
         userId: String,
         name: String,
-        email: String
+        email: String,
+        formResponses: List<com.saksham.eventpulse.domain.model.FormResponse>
     ): Resource<EventRegistration> {
-        val event = getEventById(eventId) ?: return Resource.Error("Event not found.")
-
-        val existing = _registrations.value.find {
-            it.eventId == eventId && it.userId == userId && it.status == RegistrationStatus.CONFIRMED
-        }
-        if (existing != null) {
-            return Resource.Error("You are already registered for this event.")
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to register.")
         }
 
-        if (event.isFull) {
-            return Resource.Error("Registration is full for this event.")
+        return try {
+            val response = ApiClient.registrationApi.registerForEvent(RegisterEventRequestDto(eventId))
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dto = response.body()!!.data!!
+                val newRegistration = dto.toDomain().copy(studentName = name, studentEmail = email)
+
+                // Update local Flow list
+                val updatedList = _registrations.value.filterNot { it.eventId == eventId && it.userId == userId }.toMutableList()
+                updatedList.add(0, newRegistration)
+                _registrations.value = updatedList
+
+                // Refresh events to get updated registrationCount from PostgreSQL transaction
+                refreshEvents()
+
+                Resource.Success(newRegistration)
+            } else {
+                val errorMsg = parseApiError(response)
+                Resource.Error(errorMsg)
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Registration failed.")
         }
-
-        if (event.registrationDeadline != null && System.currentTimeMillis() > event.registrationDeadline) {
-            return Resource.Error("Registration deadline has passed.")
-        }
-
-        val newRegistration = EventRegistration(
-            id = "reg_${UUID.randomUUID().toString().take(8)}",
-            eventId = eventId,
-            userId = userId,
-            studentName = name,
-            studentEmail = email,
-            registeredAt = System.currentTimeMillis(),
-            ticketCode = "EP-${event.category.name.take(4)}-${(1000..9999).random()}",
-            status = RegistrationStatus.CONFIRMED,
-            checkedIn = false
-        )
-
-        val updatedRegistrations = _registrations.value.toMutableList()
-        updatedRegistrations.add(0, newRegistration)
-        _registrations.value = updatedRegistrations
-
-        // Increment event registration count
-        val updatedEvents = _events.value.map { e ->
-            if (e.id == eventId) e.copy(registrationCount = e.registrationCount + 1)
-            else e
-        }
-        _events.value = updatedEvents
-
-        return Resource.Success(newRegistration)
     }
 
     override suspend fun cancelRegistration(eventId: String, userId: String): Resource<Unit> {
-        val registration = _registrations.value.find {
-            it.eventId == eventId && it.userId == userId && it.status == RegistrationStatus.CONFIRMED
-        } ?: return Resource.Error("No active registration found.")
-
-        val updatedRegistrations = _registrations.value.map { reg ->
-            if (reg.id == registration.id) reg.copy(status = RegistrationStatus.CANCELLED)
-            else reg
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to cancel registration.")
         }
-        _registrations.value = updatedRegistrations
 
-        // Decrement event registration count
-        val updatedEvents = _events.value.map { e ->
-            if (e.id == eventId) e.copy(registrationCount = (e.registrationCount - 1).coerceAtLeast(0))
-            else e
+        return try {
+            val response = ApiClient.registrationApi.cancelRegistration(RegisterEventRequestDto(eventId))
+            if (response.isSuccessful && response.body()?.success == true) {
+                val updatedList = _registrations.value.map { reg ->
+                    if (reg.eventId == eventId && (reg.userId == userId || userId.isBlank())) reg.copy(status = RegistrationStatus.CANCELLED)
+                    else reg
+                }
+                _registrations.value = updatedList
+
+                // Refresh events to update registrationCount from PostgreSQL
+                refreshEvents()
+
+                Resource.Success(Unit)
+            } else {
+                val errorMsg = parseApiError(response)
+                Resource.Error(errorMsg)
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to cancel registration.")
         }
-        _events.value = updatedEvents
-
-        return Resource.Success(Unit)
     }
 
     override suspend fun getRegistrationForEvent(eventId: String, userId: String): EventRegistration? {
-        return _registrations.value.find {
-            it.eventId == eventId && it.userId == userId && it.status == RegistrationStatus.CONFIRMED
+        val activeLocal = _registrations.value.find {
+            it.eventId == eventId && (it.userId == userId || userId.isBlank()) && it.status == RegistrationStatus.CONFIRMED
+        }
+        if (activeLocal != null) return activeLocal
+
+        // If not found in local state flow, sync registrations from backend
+        val token = ApiClient.getAuthToken()
+        if (!token.isNullOrBlank()) {
+            refreshMyRegistrations()
+            return _registrations.value.find {
+                it.eventId == eventId && (it.userId == userId || userId.isBlank()) && it.status == RegistrationStatus.CONFIRMED
+            }
+        }
+        return null
+    }
+
+    override suspend fun getRegistrationsForEvent(eventId: String): Resource<List<EventRegistration>> {
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to view attendees.")
+        }
+
+        return try {
+            val response = ApiClient.registrationApi.getEventAttendees(eventId)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dtos = response.body()!!.data ?: emptyList()
+                val domainList = dtos.map { it.toDomain() }
+                Resource.Success(domainList)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Failed to fetch event attendees.")
         }
     }
 
-    override suspend fun getRegistrationsForEvent(eventId: String): List<EventRegistration> {
-        return _registrations.value.filter { it.eventId == eventId }
+    override suspend fun checkInAttendee(ticketCode: String): Resource<EventRegistration> {
+        val token = ApiClient.getAuthToken()
+        if (token.isNullOrBlank()) {
+            return Resource.Error("Authentication required to check in attendee.")
+        }
+
+        return try {
+            val response = ApiClient.registrationApi.checkInAttendee(CheckInRequestDto(ticketCode))
+            if (response.isSuccessful && response.body()?.success == true) {
+                val dto = response.body()!!.data!!
+                val domainReg = dto.toDomain()
+                Resource.Success(domainReg)
+            } else {
+                Resource.Error(parseApiError(response))
+            }
+        } catch (e: IOException) {
+            Resource.Error(ApiClient.getFriendlyNetworkErrorMessage())
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Check-in failed.")
+        }
     }
 
-    override suspend fun checkInAttendee(registrationId: String): Resource<Unit> {
-        val index = _registrations.value.indexOfFirst { it.id == registrationId || it.ticketCode == registrationId }
-        if (index == -1) return Resource.Error("Invalid ticket or registration not found.")
-
-        val reg = _registrations.value[index]
-        if (reg.checkedIn) return Resource.Error("Ticket already checked in at ${reg.checkedInAt}")
-
-        val updated = reg.copy(
-            checkedIn = true,
-            checkedInAt = System.currentTimeMillis()
+    override suspend fun getColleges(): Resource<List<com.saksham.eventpulse.domain.model.College>> {
+        val sampleColleges = listOf(
+            com.saksham.eventpulse.domain.model.College("col_tech_uni", "Tech University", "TechUni", "USA"),
+            com.saksham.eventpulse.domain.model.College("col_stanford", "Stanford University", "Stanford", "USA"),
+            com.saksham.eventpulse.domain.model.College("col_mit", "Massachusetts Institute of Technology", "MIT", "USA"),
+            com.saksham.eventpulse.domain.model.College("col_cambridge", "University of Cambridge", "Cambridge", "UK"),
+            com.saksham.eventpulse.domain.model.College("col_iitd", "IIT Delhi", "IITD", "India"),
+            com.saksham.eventpulse.domain.model.College("col_oxford", "University of Oxford", "Oxford", "UK"),
+            com.saksham.eventpulse.domain.model.College("col_nus", "National University of Singapore", "NUS", "Singapore")
         )
-        val list = _registrations.value.toMutableList()
-        list[index] = updated
-        _registrations.value = list
-        return Resource.Success(Unit)
+        return Resource.Success(sampleColleges)
     }
 }

@@ -5,9 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.saksham.eventpulse.data.remote.api.NetworkConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
@@ -23,11 +26,47 @@ class UserPreferences(private val context: Context) {
         private val KEY_DEPARTMENT = stringPreferencesKey("department")
         private val KEY_USER_ROLE = stringPreferencesKey("user_role")
         private val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
+        private val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")
+        private val KEY_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+        private val KEY_USER_ID = stringPreferencesKey("user_id")
+        private val KEY_SERVER_URL = stringPreferencesKey("server_url")
     }
 
-    val isOnboardingCompleted: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[KEY_ONBOARDING_COMPLETED] ?: false
+    val serverUrl: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_SERVER_URL] ?: NetworkConfig.DEFAULT_BASE_URL
+        }
+
+    suspend fun setServerUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_SERVER_URL] = url.trim()
+        }
     }
+
+    val accessToken: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_ACCESS_TOKEN] ?: ""
+        }
+
+    val refreshToken: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_REFRESH_TOKEN] ?: ""
+        }
+
+    val userId: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_USER_ID] ?: ""
+        }
+
+    val isOnboardingCompleted: Flow<Boolean> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_ONBOARDING_COMPLETED] ?: false
+        }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { preferences ->
@@ -35,29 +74,41 @@ class UserPreferences(private val context: Context) {
         }
     }
 
-    val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[KEY_IS_LOGGED_IN] ?: false
-    }
+    val isLoggedIn: Flow<Boolean> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_IS_LOGGED_IN] ?: false
+        }
 
-    val userEmail: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_USER_EMAIL] ?: ""
-    }
+    val userEmail: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_USER_EMAIL] ?: ""
+        }
 
-    val userName: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_USER_NAME] ?: ""
-    }
+    val userName: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_USER_NAME] ?: ""
+        }
 
-    val university: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_UNIVERSITY] ?: ""
-    }
+    val university: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_UNIVERSITY] ?: ""
+        }
 
-    val department: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_DEPARTMENT] ?: ""
-    }
+    val department: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_DEPARTMENT] ?: ""
+        }
 
-    val userRole: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_USER_ROLE] ?: "STUDENT"
-    }
+    val userRole: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_USER_ROLE] ?: "STUDENT"
+        }
 
     suspend fun setUserDetails(
         name: String,
@@ -86,9 +137,33 @@ class UserPreferences(private val context: Context) {
         }
     }
 
-    val isDarkMode: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[KEY_DARK_MODE] ?: false
+    suspend fun saveAuthTokens(accessToken: String, refreshToken: String, userId: String = "") {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_ACCESS_TOKEN] = accessToken
+            preferences[KEY_REFRESH_TOKEN] = refreshToken
+            if (userId.isNotEmpty()) preferences[KEY_USER_ID] = userId
+        }
     }
+
+    suspend fun clearSession() {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_IS_LOGGED_IN] = false
+            preferences[KEY_ACCESS_TOKEN] = ""
+            preferences[KEY_REFRESH_TOKEN] = ""
+            preferences[KEY_USER_ID] = ""
+            preferences[KEY_USER_EMAIL] = ""
+            preferences[KEY_USER_NAME] = ""
+            preferences[KEY_UNIVERSITY] = ""
+            preferences[KEY_DEPARTMENT] = ""
+            preferences[KEY_USER_ROLE] = "STUDENT"
+        }
+    }
+
+    val isDarkMode: Flow<Boolean> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_DARK_MODE] ?: false
+        }
 
     suspend fun setDarkMode(enabled: Boolean) {
         context.dataStore.edit { preferences ->

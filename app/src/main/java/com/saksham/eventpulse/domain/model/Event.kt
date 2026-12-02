@@ -33,7 +33,7 @@ data class Event(
     val organizerName: String = "",
     val organizerLogoUrl: String? = null,
     val clubId: String? = null,
-    val universityId: String = "univ_01",
+    val universityId: String = "col_tech_uni",
     val universityName: String = "Tech University",
     val venue: String = "",
     val latitude: Double? = null,
@@ -50,6 +50,7 @@ data class Event(
     val rules: String = "",
     val status: EventStatus = EventStatus.PUBLISHED,
     val isFeatured: Boolean = false,
+    val customFormFields: List<FormField> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

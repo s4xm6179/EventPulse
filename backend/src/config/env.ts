@@ -37,6 +37,25 @@ export function validateEnv(customEnv: Record<string, string | undefined> = proc
     }
   }
 
+  // Validate TRUST_PROXY_HOPS
+  let trustProxyHops = 0;
+  const rawProxyHops = customEnv.TRUST_PROXY_HOPS !== undefined ? customEnv.TRUST_PROXY_HOPS.trim() : '';
+
+  if (isProd && rawProxyHops === '') {
+    throw new Error('[FATAL ERROR] Missing required environment variable in production mode: TRUST_PROXY_HOPS. Must specify the number of trusted proxy hops (e.g. 0, 1, 2) based on deployment topology.');
+  }
+
+  if (rawProxyHops !== '') {
+    if (rawProxyHops.includes('.')) {
+      throw new Error(`[FATAL ERROR] TRUST_PROXY_HOPS must be a non-negative integer. Fractional value '${rawProxyHops}' is invalid.`);
+    }
+    const parsed = parseInt(rawProxyHops, 10);
+    if (isNaN(parsed) || parsed < 0 || parsed.toString() !== rawProxyHops) {
+      throw new Error(`[FATAL ERROR] TRUST_PROXY_HOPS must be a non-negative integer. Invalid value: '${rawProxyHops}'.`);
+    }
+    trustProxyHops = parsed;
+  }
+
   return {
     PORT: parseInt(customEnv.PORT || '5000', 10),
     NODE_ENV: nodeEnv,
@@ -45,7 +64,8 @@ export function validateEnv(customEnv: Record<string, string | undefined> = proc
     JWT_REFRESH_SECRET: refreshSecret,
     JWT_ACCESS_EXPIRES_IN: customEnv.JWT_ACCESS_EXPIRES_IN || '15m',
     JWT_REFRESH_EXPIRES_IN: customEnv.JWT_REFRESH_EXPIRES_IN || '7d',
-    ALLOWED_ORIGINS: origins || '*'
+    ALLOWED_ORIGINS: origins || '*',
+    TRUST_PROXY_HOPS: trustProxyHops
   };
 }
 
