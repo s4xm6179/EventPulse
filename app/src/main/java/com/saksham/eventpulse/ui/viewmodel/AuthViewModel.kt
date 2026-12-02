@@ -80,6 +80,17 @@ class AuthViewModel(
         _uiState.value = _uiState.value.copy(role = role, errorMessage = null)
     }
 
+    fun resetForm() {
+        _uiState.value = _uiState.value.copy(
+            email = "",
+            password = "",
+            fullName = "",
+            university = "",
+            department = "",
+            errorMessage = null
+        )
+    }
+
     fun completeOnboarding(onSuccess: () -> Unit) {
         viewModelScope.launch {
             userPreferences.setOnboardingCompleted(true)

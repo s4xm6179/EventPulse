@@ -3,10 +3,12 @@ package com.saksham.eventpulse.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
@@ -29,20 +31,31 @@ sealed class BottomNavItem(
     object Home : BottomNavItem("home", "Home", Icons.Default.Home, Icons.Outlined.Home)
     object MyEvents : BottomNavItem("my_events", "My Events", Icons.Default.ConfirmationNumber, Icons.Outlined.ConfirmationNumber)
     object Saved : BottomNavItem("saved", "Saved", Icons.Default.Bookmark, Icons.Outlined.BookmarkBorder)
+    object Organize : BottomNavItem("organizer_dashboard", "Organize", Icons.Default.Dashboard, Icons.Outlined.Dashboard)
     object Profile : BottomNavItem("profile", "Profile", Icons.Default.Person, Icons.Outlined.Person)
 }
 
 @Composable
 fun PulseBottomNavigation(
     currentRoute: String,
+    isOrganizer: Boolean = false,
     onNavigate: (String) -> Unit
 ) {
-    val items = listOf(
-        BottomNavItem.Home,
-        BottomNavItem.MyEvents,
-        BottomNavItem.Saved,
-        BottomNavItem.Profile
-    )
+    val items = if (isOrganizer) {
+        listOf(
+            BottomNavItem.Home,
+            BottomNavItem.MyEvents,
+            BottomNavItem.Organize,
+            BottomNavItem.Profile
+        )
+    } else {
+        listOf(
+            BottomNavItem.Home,
+            BottomNavItem.MyEvents,
+            BottomNavItem.Saved,
+            BottomNavItem.Profile
+        )
+    }
 
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,

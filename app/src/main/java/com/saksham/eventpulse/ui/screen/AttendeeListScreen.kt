@@ -74,7 +74,7 @@ fun AttendeeListScreen(
                     errorMessage = null
                 }
                 is Resource.Error -> {
-                    errorMessage = result.message ?: "Failed to load attendees."
+                    errorMessage = result.message ?: "Failed to load registered students."
                 }
                 is Resource.Loading -> {}
             }
@@ -106,7 +106,7 @@ fun AttendeeListScreen(
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Attendee List",
+                    text = "Registered Students",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -138,8 +138,8 @@ fun AttendeeListScreen(
 
         if (registrations.isEmpty() && errorMessage == null) {
             EmptyState(
-                title = "No Registered Attendees Yet",
-                subtitle = "When students register for this event, their tickets will appear here for check-in."
+                title = "No Registered Students Yet",
+                subtitle = "When students register for this event, their details and ticket codes will appear here."
             )
         } else {
             LazyColumn(

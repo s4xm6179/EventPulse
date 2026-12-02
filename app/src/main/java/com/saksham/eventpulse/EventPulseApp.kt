@@ -28,6 +28,7 @@ import com.saksham.eventpulse.data.repository.EventRepositoryFirebaseImpl
 import com.saksham.eventpulse.data.repository.EventRepositoryImpl
 import com.saksham.eventpulse.data.repository.UserRepositoryFirebaseImpl
 import com.saksham.eventpulse.data.repository.UserRepositoryImpl
+import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
 import com.saksham.eventpulse.ui.components.PulseBottomNavigation
@@ -59,11 +60,9 @@ import com.saksham.eventpulse.ui.viewmodel.SimpleViewModelFactory
 fun EventPulseApp() {
     val context = LocalContext.current
 
-    // Core Dependencies Singleton Container (Clean Repository Abstraction with Provider Toggle)
     val userPreferences = remember { UserPreferences(context) }
     val cloudSyncEngine = remember { CloudSyncEngine(context) }
     
-    // Controlled Provider Switch for Firebase Authentication & Firestore Data
     val USE_FIREBASE_AUTH = true
     val USE_FIREBASE_DATA = true
 
@@ -92,6 +91,9 @@ fun EventPulseApp() {
         }
     }
 
+    val currentUserState by userRepository.observeCurrentUser().collectAsState(initial = com.saksham.eventpulse.data.sample.SampleData.sampleUser)
+    val isOrganizer = currentUserState.role == UserRole.ORGANIZER
+
     val isDarkMode by userPreferences.isDarkMode.collectAsState(initial = false)
     val isOnboardingCompleted by userPreferences.isOnboardingCompleted.collectAsState(initial = false)
     val isLoggedIn by userPreferences.isLoggedIn.collectAsState(initial = false)
@@ -105,6 +107,7 @@ fun EventPulseApp() {
         Screen.Explore.route,
         Screen.MyEvents.route,
         Screen.Saved.route,
+        Screen.OrganizerDashboard.route,
         Screen.Profile.route
     )
 
@@ -121,6 +124,7 @@ fun EventPulseApp() {
                 ) {
                     PulseBottomNavigation(
                         currentRoute = currentRoute,
+                        isOrganizer = isOrganizer,
                         onNavigate = { route ->
                             if (currentRoute != route) {
                                 navController.navigate(route) {
