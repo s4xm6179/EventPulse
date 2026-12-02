@@ -7,7 +7,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.core.UserPreferences
-import com.saksham.eventpulse.data.sample.SampleData
 import com.saksham.eventpulse.domain.model.AppNotification
 import com.saksham.eventpulse.domain.model.NotificationType
 import com.saksham.eventpulse.domain.model.UserProfile
@@ -24,7 +23,7 @@ class UserRepositoryFirebaseImpl(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : UserRepository {
 
-    private val _userProfile = MutableStateFlow(SampleData.sampleUser)
+    private val _userProfile = MutableStateFlow(UserProfile())
     private val _notifications = MutableStateFlow<List<AppNotification>>(emptyList())
 
     override fun observeCurrentUser(): Flow<UserProfile> = _userProfile.asStateFlow()
@@ -43,7 +42,7 @@ class UserRepositoryFirebaseImpl(
             val authResult = try {
                 auth.createUserWithEmailAndPassword(email, password).await()
             } catch (e: FirebaseAuthUserCollisionException) {
-                // Self-healing: If user exists in Firebase Auth but missing in Firestore, sign in and recreate profile
+                // Auto sign-in if Auth account exists but Firestore doc is missing
                 auth.signInWithEmailAndPassword(email, password).await()
             }
 
@@ -59,8 +58,8 @@ class UserRepositoryFirebaseImpl(
                 "fullName" to fullName,
                 "email" to email,
                 "photoUrl" to null,
-                "universityId" to "col_lpu",
-                "universityName" to university.ifBlank { "Lovely Professional University" },
+                "universityId" to university.lowercase().replace(" ", "_"),
+                "universityName" to university.ifBlank { "University" },
                 "department" to department,
                 "role" to chosenRole.name,
                 "accountStatus" to "ACTIVE",
@@ -76,8 +75,8 @@ class UserRepositoryFirebaseImpl(
                 fullName = fullName,
                 email = email,
                 photoUrl = null,
-                universityId = "col_lpu",
-                universityName = university.ifBlank { "Lovely Professional University" },
+                universityId = university.lowercase().replace(" ", "_"),
+                universityName = university.ifBlank { "University" },
                 department = department,
                 role = chosenRole
             )
@@ -113,8 +112,8 @@ class UserRepositoryFirebaseImpl(
                 val fullName = docSnapshot.getString("fullName") ?: ""
                 val userEmail = docSnapshot.getString("email") ?: firebaseUser.email ?: ""
                 val photoUrl = docSnapshot.getString("photoUrl")
-                val universityName = docSnapshot.getString("universityName") ?: "Lovely Professional University"
-                val department = docSnapshot.getString("department") ?: "LPU Department"
+                val universityName = docSnapshot.getString("universityName") ?: "University"
+                val department = docSnapshot.getString("department") ?: ""
                 val roleString = docSnapshot.getString("role") ?: "STUDENT"
 
                 val parsedRole = when (roleString.uppercase()) {
@@ -128,8 +127,8 @@ class UserRepositoryFirebaseImpl(
                     fullName = fullName.ifBlank { firebaseUser.displayName ?: email.substringBefore("@") },
                     email = userEmail,
                     photoUrl = photoUrl,
-                    universityId = docSnapshot.getString("universityId")?.ifBlank { "col_lpu" } ?: "col_lpu",
-                    universityName = universityName.ifBlank { "Lovely Professional University" },
+                    universityId = docSnapshot.getString("universityId") ?: "",
+                    universityName = universityName,
                     department = department,
                     role = parsedRole
                 )
@@ -138,16 +137,12 @@ class UserRepositoryFirebaseImpl(
                     uid = uid,
                     fullName = firebaseUser.displayName ?: email.substringBefore("@"),
                     email = firebaseUser.email ?: email,
-                    universityId = "col_lpu",
-                    universityName = "Lovely Professional University",
                     role = UserRole.STUDENT
                 )
                 val fallbackData = hashMapOf(
                     "uid" to uid,
                     "fullName" to fallbackProfile.fullName,
                     "email" to fallbackProfile.email,
-                    "universityId" to "col_lpu",
-                    "universityName" to "Lovely Professional University",
                     "role" to "STUDENT",
                     "accountStatus" to "ACTIVE",
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -178,7 +173,7 @@ class UserRepositoryFirebaseImpl(
         return try {
             auth.signOut()
             userPreferences?.clearSession()
-            _userProfile.value = SampleData.sampleUser
+            _userProfile.value = UserProfile()
             _notifications.value = emptyList()
             Resource.Success(Unit)
         } catch (e: Exception) {
@@ -194,8 +189,8 @@ class UserRepositoryFirebaseImpl(
                 val fullName = docSnapshot.getString("fullName") ?: ""
                 val email = docSnapshot.getString("email") ?: currentUser.email ?: ""
                 val photoUrl = docSnapshot.getString("photoUrl")
-                val universityName = docSnapshot.getString("universityName") ?: "Lovely Professional University"
-                val department = docSnapshot.getString("department") ?: "LPU Department"
+                val universityName = docSnapshot.getString("universityName") ?: "University"
+                val department = docSnapshot.getString("department") ?: ""
                 val roleString = docSnapshot.getString("role") ?: "STUDENT"
 
                 val parsedRole = when (roleString.uppercase()) {
@@ -209,8 +204,8 @@ class UserRepositoryFirebaseImpl(
                     fullName = fullName.ifBlank { currentUser.displayName ?: email.substringBefore("@") },
                     email = email,
                     photoUrl = photoUrl,
-                    universityId = docSnapshot.getString("universityId")?.ifBlank { "col_lpu" } ?: "col_lpu",
-                    universityName = universityName.ifBlank { "Lovely Professional University" },
+                    universityId = docSnapshot.getString("universityId") ?: "",
+                    universityName = universityName,
                     department = department,
                     role = parsedRole
                 )

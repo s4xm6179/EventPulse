@@ -4,7 +4,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.saksham.eventpulse.core.Resource
-import com.saksham.eventpulse.data.sample.SampleData
 import com.saksham.eventpulse.domain.model.College
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
@@ -26,11 +25,19 @@ class EventRepositoryFirebaseImpl(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) : EventRepository {
 
-    private val _events = MutableStateFlow<List<Event>>(SampleData.sampleEvents)
-    private val _savedEventIds = MutableStateFlow<Set<String>>(SampleData.sampleSavedEventIds.toSet())
-    private val _registrations = MutableStateFlow<List<EventRegistration>>(SampleData.sampleRegistrations.toList())
+    private val _events = MutableStateFlow<List<Event>>(emptyList())
+    private val _savedEventIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _registrations = MutableStateFlow<List<EventRegistration>>(emptyList())
 
-    private val sampleColleges = SampleData.sampleColleges
+    private fun isSameCollege(c1: String?, c2: String?): Boolean {
+        val s1 = c1?.trim()?.lowercase().orEmpty()
+        val s2 = c2?.trim()?.lowercase().orEmpty()
+        if (s1.isBlank() || s2.isBlank()) return false
+        if (s1 == s2) return true
+        val isLpu1 = s1 == "col_lpu" || s1 == "lpu" || s1.contains("lovely professional university")
+        val isLpu2 = s2 == "col_lpu" || s2 == "lpu" || s2.contains("lovely professional university")
+        return isLpu1 && isLpu2
+    }
 
     override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
         return try {
@@ -39,16 +46,11 @@ class EventRepositoryFirebaseImpl(
                 mapDocToEvent(doc.id, doc.data)
             }
 
-            // Combine fetched Firestore events with SampleData.sampleEvents ensuring 45 LPU demo events are always available
-            val map = SampleData.sampleEvents.associateBy { it.id }.toMutableMap()
-            fetchedEvents.forEach { ev -> map[ev.id] = ev }
-            val finalEvents = map.values.toList()
-
-            _events.value = finalEvents
-            Resource.Success(finalEvents)
+            _events.value = fetchedEvents
+            Resource.Success(fetchedEvents)
         } catch (e: Exception) {
-            _events.value = SampleData.sampleEvents
-            Resource.Success(SampleData.sampleEvents)
+            _events.value = emptyList()
+            Resource.Success(emptyList())
         }
     }
 
@@ -57,14 +59,12 @@ class EventRepositoryFirebaseImpl(
         if (cleanFilter.isBlank() || cleanFilter.equals("All Universities", ignoreCase = true)) {
             list
         } else {
-            val filtered = list.filter { event ->
-                event.universityId.equals(cleanFilter, ignoreCase = true) ||
-                        event.universityName.contains(cleanFilter, ignoreCase = true) ||
-                        event.universityId.equals("col_lpu", ignoreCase = true) ||
-                        event.universityName.contains("Lovely Professional University", ignoreCase = true) ||
-                        event.universityName.contains("LPU", ignoreCase = true)
+            list.filter { event ->
+                isSameCollege(event.universityId, cleanFilter) ||
+                        isSameCollege(event.universityName, cleanFilter) ||
+                        event.universityId.equals(cleanFilter, ignoreCase = true) ||
+                        event.universityName.equals(cleanFilter, ignoreCase = true)
             }
-            if (filtered.isNotEmpty()) filtered else list
         }
     }
 
@@ -264,10 +264,8 @@ class EventRepositoryFirebaseImpl(
                 mapDocToRegistration(doc.id, doc.data)
             }
 
-            if (fetched.isNotEmpty()) {
-                _registrations.value = fetched
-            }
-            Resource.Success(_registrations.value)
+            _registrations.value = fetched
+            Resource.Success(fetched)
         } catch (e: Exception) {
             Resource.Success(_registrations.value)
         }
@@ -440,16 +438,9 @@ class EventRepositoryFirebaseImpl(
                 mapDocToCollege(doc.id, doc.data)
             }.filter { it.isActive }
 
-            if (fetchedColleges.isNotEmpty()) {
-                android.util.Log.d("CollegeDirectory", "Loaded ${fetchedColleges.size} active colleges from LIVE_FIRESTORE")
-                Resource.Success(fetchedColleges)
-            } else {
-                android.util.Log.d("CollegeDirectory", "Loaded ${sampleColleges.size} colleges from SAMPLE_FALLBACK (Firestore empty)")
-                Resource.Success(sampleColleges)
-            }
+            Resource.Success(fetchedColleges)
         } catch (e: Exception) {
-            android.util.Log.d("CollegeDirectory", "Loaded ${sampleColleges.size} colleges from SAMPLE_FALLBACK (Firestore exception)")
-            Resource.Success(sampleColleges)
+            Resource.Success(emptyList())
         }
     }
 
@@ -497,8 +488,8 @@ class EventRepositoryFirebaseImpl(
             val category = try { EventCategory.valueOf(categoryStr.uppercase()) } catch (_: Exception) { EventCategory.OTHER }
             val organizerId = data["organizerId"] as? String ?: ""
             val organizerName = data["organizerName"] as? String ?: "Campus Society"
-            val universityId = data["universityId"] as? String ?: "col_lpu"
-            val universityName = data["universityName"] as? String ?: "Lovely Professional University"
+            val universityId = data["universityId"] as? String ?: ""
+            val universityName = data["universityName"] as? String ?: ""
             val venue = data["venue"] as? String ?: ""
             val capacity = (data["capacity"] as? Number)?.toInt()
             val regCount = (data["registrationCount"] as? Number)?.toInt() ?: 0
