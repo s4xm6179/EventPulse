@@ -35,6 +35,14 @@ class EventRepositoryFirebaseImpl(
         val s2 = c2?.trim()?.lowercase().orEmpty()
         if (s1.isBlank() || s2.isBlank()) return false
         if (s1 == s2) return true
+        if (s1.contains(s2) || s2.contains(s1)) return true
+
+        val clean1 = s1.replace("col_", "").replace("_", " ").replace("university", "").replace("college", "").trim()
+        val clean2 = s2.replace("col_", "").replace("_", " ").replace("university", "").replace("college", "").trim()
+        if (clean1.isNotBlank() && clean2.isNotBlank() && (clean1.contains(clean2) || clean2.contains(clean1))) {
+            return true
+        }
+
         val isLpu1 = s1 == "col_lpu" || s1 == "lpu" || s1.contains("lovely professional university")
         val isLpu2 = s2 == "col_lpu" || s2 == "lpu" || s2.contains("lovely professional university")
         return isLpu1 && isLpu2
