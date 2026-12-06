@@ -1,5 +1,7 @@
 package com.saksham.eventpulse.ui.screen
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.saksham.eventpulse.core.DateUtils
 import com.saksham.eventpulse.core.Resource
 import com.saksham.eventpulse.domain.model.AppNotification
 import com.saksham.eventpulse.domain.model.Event
@@ -62,6 +67,7 @@ import com.saksham.eventpulse.ui.components.PulseImage
 import com.saksham.eventpulse.ui.components.PulseTextField
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,6 +79,7 @@ fun CreateEventScreen(
 ) {
     val user by userRepository.observeCurrentUser().collectAsState(initial = com.saksham.eventpulse.data.sample.SampleData.sampleUser)
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var title by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(EventCategory.TECHNOLOGY) }
@@ -84,7 +91,38 @@ fun CreateEventScreen(
     var requirements by remember { mutableStateOf("Bring valid student ID") }
     var rules by remember { mutableStateOf("Respect campus code of conduct") }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
+    // Start and End Timing State (supports single and multi-day events)
+    var startTimeMillis by remember { mutableStateOf(System.currentTimeMillis() + 86400000L) } // Tomorrow
+    var endTimeMillis by remember { mutableStateOf(System.currentTimeMillis() + 86400000L + 14400000L) } // Tomorrow + 4 hours
+
+    fun pickDateTime(initialMillis: Long, onDateTimeSelected: (Long) -> Unit) {
+        val cal = Calendar.getInstance().apply { timeInMillis = initialMillis }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                cal.set(Calendar.YEAR, year)
+                cal.set(Calendar.MONTH, month)
+                cal.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+
+                TimePickerDialog(
+                    context,
+                    { _, hourOfDay, minute ->
+                        cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                        cal.set(Calendar.MINUTE, minute)
+                        cal.set(Calendar.SECOND, 0)
+                        onDateTimeSelected(cal.timeInMillis)
+                    },
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE),
+                    false
+                ).show()
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
     val posterPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -179,6 +217,77 @@ fun CreateEventScreen(
                         onClick = { selectedCategory = category },
                         label = { Text(category.displayName) }
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Start & End Date Time Picker Cards
+            Text(
+                text = "Event Schedule (Single & Multi-Day Support)",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Start Date & Time
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            pickDateTime(startTimeMillis) { selected ->
+                                startTimeMillis = selected
+                                if (endTimeMillis <= startTimeMillis) {
+                                    endTimeMillis = startTimeMillis + 14400000L // Default +4 hrs
+                                }
+                            }
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryViolet, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "Start Date & Time", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = DateUtils.formatDate(startTimeMillis), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text(text = DateUtils.formatTime(startTimeMillis), style = MaterialTheme.typography.bodySmall, color = PrimaryViolet)
+                    }
+                }
+
+                // End Date & Time
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            pickDateTime(endTimeMillis) { selected ->
+                                if (selected > startTimeMillis) {
+                                    endTimeMillis = selected
+                                } else {
+                                    errorMessage = "End time must be after start time."
+                                }
+                            }
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.AccessTime, contentDescription = null, tint = PrimaryViolet, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "End Date & Time", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = DateUtils.formatDate(endTimeMillis), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text(text = DateUtils.formatTime(endTimeMillis), style = MaterialTheme.typography.bodySmall, color = PrimaryViolet)
+                    }
                 }
             }
 
@@ -398,9 +507,13 @@ fun CreateEventScreen(
                         return@PulseButton
                     }
 
+                    if (endTimeMillis <= startTimeMillis) {
+                        errorMessage = "Event end time must be after start time."
+                        return@PulseButton
+                    }
+
                     isLoading = true
                     scope.launch {
-                        val currentTime = System.currentTimeMillis()
                         val newEvent = Event(
                             title = title.trim(),
                             category = selectedCategory,
@@ -412,9 +525,9 @@ fun CreateEventScreen(
                             universityName = if (user.primaryCollegeName.isNotBlank()) user.primaryCollegeName else user.universityName,
                             capacity = parsedCapacity,
                             price = parsedPrice,
-                            startTime = currentTime + 172800000L, // 2 days later
-                            endTime = currentTime + 187200000L,
-                            registrationDeadline = currentTime + 86400000L, // 1 day later
+                            startTime = startTimeMillis,
+                            endTime = endTimeMillis,
+                            registrationDeadline = startTimeMillis - 86400000L,
                             requirements = requirements.split(",").map { it.trim() }.filter { it.isNotBlank() },
                             rules = rules.trim(),
                             customFormFields = customFormFields,
