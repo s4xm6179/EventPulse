@@ -12,16 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,9 +37,7 @@ import com.saksham.eventpulse.ui.theme.PrimaryViolet
 @Composable
 fun FeaturedEventCard(
     event: Event,
-    isSaved: Boolean,
     onEventClick: (String) -> Unit,
-    onSaveToggle: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -77,7 +71,7 @@ fun FeaturedEventCard(
                     )
             )
 
-            // Date Badge & Save button top row
+            // Date Badge top row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -85,21 +79,6 @@ fun FeaturedEventCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 EventDateBadge(timestamp = event.startTime)
-                Spacer(modifier = Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.4f))
-                        .clickable { onSaveToggle(event.id) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = "Save Event",
-                        tint = if (isSaved) PrimaryViolet else Color.White
-                    )
-                }
             }
 
             // Bottom Content
@@ -150,9 +129,7 @@ fun FeaturedEventCard(
 @Composable
 fun EventCard(
     event: Event,
-    isSaved: Boolean,
     onEventClick: (String) -> Unit,
-    onSaveToggle: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -216,14 +193,6 @@ fun EventCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            IconButton(onClick = { onSaveToggle(event.id) }) {
-                Icon(
-                    imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Bookmark",
-                    tint = if (isSaved) PrimaryViolet else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -174,7 +174,7 @@ fun HomeScreen(
                 value = uiState.searchQuery,
                 onValueChange = { homeViewModel.onSearchQueryChange(it) },
                 label = "",
-                placeholder = "Search hackathons, workshops, LPU events...",
+                placeholder = "Search hackathons, workshops, campus events...",
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = PrimaryViolet)
                 }
@@ -212,9 +212,7 @@ fun HomeScreen(
                 items(uiState.featuredEvents) { event ->
                     FeaturedEventCard(
                         event = event,
-                        isSaved = uiState.savedEventIds.contains(event.id),
-                        onEventClick = onEventClick,
-                        onSaveToggle = { homeViewModel.toggleSaveEvent(it) }
+                        onEventClick = onEventClick
                     )
                 }
             }
@@ -251,9 +249,7 @@ fun HomeScreen(
             uiState.trendingEvents.forEach { event ->
                 EventCard(
                     event = event,
-                    isSaved = uiState.savedEventIds.contains(event.id),
-                    onEventClick = onEventClick,
-                    onSaveToggle = { homeViewModel.toggleSaveEvent(it) }
+                    onEventClick = onEventClick
                 )
             }
         }

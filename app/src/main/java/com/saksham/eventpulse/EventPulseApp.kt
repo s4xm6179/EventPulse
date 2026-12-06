@@ -44,7 +44,6 @@ import com.saksham.eventpulse.ui.screen.NotificationsScreen
 import com.saksham.eventpulse.ui.screen.OnboardingScreen
 import com.saksham.eventpulse.ui.screen.OrganizerDashboardScreen
 import com.saksham.eventpulse.ui.screen.ProfileScreen
-import com.saksham.eventpulse.ui.screen.SavedEventsScreen
 import com.saksham.eventpulse.ui.theme.EventPulseTheme
 import com.saksham.eventpulse.ui.viewmodel.AuthViewModel
 import com.saksham.eventpulse.ui.viewmodel.EventDetailViewModel
@@ -52,7 +51,6 @@ import com.saksham.eventpulse.ui.viewmodel.ExploreViewModel
 import com.saksham.eventpulse.ui.viewmodel.HomeViewModel
 import com.saksham.eventpulse.ui.viewmodel.MyEventsViewModel
 import com.saksham.eventpulse.ui.viewmodel.ProfileViewModel
-import com.saksham.eventpulse.ui.viewmodel.SavedEventsViewModel
 import com.saksham.eventpulse.ui.viewmodel.SimpleViewModelFactory
 
 @Composable
@@ -113,7 +111,6 @@ fun EventPulseApp() {
         Screen.Home.route,
         Screen.Explore.route,
         Screen.MyEvents.route,
-        Screen.Saved.route,
         Screen.OrganizerDashboard.route,
         Screen.Profile.route
     )
@@ -220,23 +217,6 @@ fun EventPulseApp() {
                         onBackClick = { navController.popBackStack() },
                         onViewTicketClick = {
                             navController.navigate(Screen.MyEvents.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    )
-                }
-
-                composable(Screen.Saved.route) {
-                    val savedViewModel: SavedEventsViewModel = viewModel(factory = SimpleViewModelFactory { SavedEventsViewModel(eventRepository) })
-                    SavedEventsScreen(
-                        savedEventsViewModel = savedViewModel,
-                        onEventClick = { eventId ->
-                            navController.navigate(Screen.EventDetail.createRoute(eventId))
-                        },
-                        onExploreClick = {
-                            navController.navigate(Screen.Explore.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true

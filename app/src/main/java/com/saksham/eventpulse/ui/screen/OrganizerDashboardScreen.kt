@@ -1,7 +1,6 @@
 package com.saksham.eventpulse.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventStatus
+import com.saksham.eventpulse.domain.model.UserProfile
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
@@ -69,12 +67,16 @@ fun OrganizerDashboardScreen(
     onViewAttendeesClick: (String) -> Unit
 ) {
     val events by eventRepository.observeEvents().collectAsState(initial = emptyList())
-    val user by userRepository.observeCurrentUser().collectAsState(initial = com.saksham.eventpulse.data.sample.SampleData.sampleUser)
+    val user by userRepository.observeCurrentUser().collectAsState(initial = UserProfile())
     val scope = rememberCoroutineScope()
     var eventToDelete by remember { mutableStateOf<Event?>(null) }
 
-    // Role Security Guard: Unauthorized Student State
-    if (user.role == UserRole.STUDENT) {
+    LaunchedEffect(Unit) {
+        eventRepository.refreshEvents()
+    }
+
+    // Role Security Guard: Student State with option to switch to Organizer Mode
+    if (user.uid.isNotBlank() && user.role == UserRole.STUDENT) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,13 +100,23 @@ fun OrganizerDashboardScreen(
             }
 
             EmptyState(
-                title = "Organizer Access Restricted",
-                subtitle = "Your account (${user.email}) is registered as a Student. Access to event creation and attendee check-in requires a verified Organizer account.",
+                title = "Organizer Mode Off",
+                subtitle = "Your account (${user.email}) is currently in Student mode. Tap below to switch to Organizer Mode and start publishing events for ${user.universityName.ifBlank { "your campus" }}!",
                 icon = Icons.Default.Lock,
                 actionButton = {
                     PulseButton(
-                        text = "Return to Home",
-                        onClick = onBackClick
+                        text = "Switch to Organizer Mode 🎟️",
+                        onClick = {
+                            scope.launch {
+                                userRepository.setUserSession(
+                                    name = user.fullName,
+                                    email = user.email,
+                                    university = user.universityName,
+                                    department = user.department ?: "",
+                                    role = UserRole.ORGANIZER
+                                )
+                            }
+                        }
                     )
                 }
             )
@@ -112,9 +124,16 @@ fun OrganizerDashboardScreen(
         return
     }
 
-    val totalEvents = events.size
-    val publishedEvents = events.count { it.status == EventStatus.PUBLISHED }
-    val totalRegistrations = events.sumOf { it.registrationCount }
+    // Filter events for this organizer
+    val myEvents = events.filter {
+        it.organizerId == user.uid ||
+                (it.organizerId.isBlank() && it.universityName.equals(user.universityName, ignoreCase = true)) ||
+                user.role == UserRole.ADMIN
+    }
+
+    val totalEvents = myEvents.size
+    val publishedEvents = myEvents.count { it.status == EventStatus.PUBLISHED }
+    val totalRegistrations = myEvents.sumOf { it.registrationCount }
 
     Column(
         modifier = Modifier
@@ -142,7 +161,7 @@ fun OrganizerDashboardScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${user.fullName} • ${user.universityName}",
+                    text = "${user.fullName.ifBlank { "Organizer" }} • ${user.universityName.ifBlank { "Campus" }}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -224,13 +243,28 @@ fun OrganizerDashboardScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Events List
-            items(events) { event ->
-                OrganizerEventCard(
-                    event = event,
-                    onViewAttendees = { onViewAttendeesClick(event.id) },
-                    onDeleteEvent = { eventToDelete = event }
-                )
+            if (myEvents.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = "No Events Created Yet",
+                        subtitle = "Tap '+ Create' at the top to publish your first campus event for ${user.universityName.ifBlank { "students" }}!",
+                        actionButton = {
+                            PulseButton(
+                                text = "+ Create Event",
+                                onClick = onCreateEventClick
+                            )
+                        }
+                    )
+                }
+            } else {
+                // Events List
+                items(myEvents) { event ->
+                    OrganizerEventCard(
+                        event = event,
+                        onViewAttendees = { onViewAttendeesClick(event.id) },
+                        onDeleteEvent = { eventToDelete = event }
+                    )
+                }
             }
         }
 
@@ -246,6 +280,7 @@ fun OrganizerDashboardScreen(
                         onClick = {
                             scope.launch {
                                 eventRepository.deleteEvent(ev.id)
+                                eventRepository.refreshEvents()
                                 eventToDelete = null
                             }
                         },

@@ -172,9 +172,7 @@ fun ExploreScreen(
                 items(uiState.events) { event ->
                     EventCard(
                         event = event,
-                        isSaved = uiState.savedEventIds.contains(event.id),
-                        onEventClick = onEventClick,
-                        onSaveToggle = { exploreViewModel.toggleSaveEvent(it) }
+                        onEventClick = onEventClick
                     )
                 }
             }
