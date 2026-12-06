@@ -1,7 +1,12 @@
 package com.saksham.eventpulse.ui.screen
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,11 +16,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,6 +42,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.saksham.eventpulse.core.Resource
@@ -46,6 +58,7 @@ import com.saksham.eventpulse.domain.model.NotificationType
 import com.saksham.eventpulse.domain.repository.EventRepository
 import com.saksham.eventpulse.domain.repository.UserRepository
 import com.saksham.eventpulse.ui.components.PulseButton
+import com.saksham.eventpulse.ui.components.PulseImage
 import com.saksham.eventpulse.ui.components.PulseTextField
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import kotlinx.coroutines.launch
@@ -70,6 +83,14 @@ fun CreateEventScreen(
     var posterUrl by remember { mutableStateOf("https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000") }
     var requirements by remember { mutableStateOf("Bring valid student ID") }
     var rules by remember { mutableStateOf("Respect campus code of conduct") }
+
+    val posterPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            posterUrl = it.toString()
+        }
+    }
 
     var customFormFields by remember {
         mutableStateOf(
@@ -156,6 +177,80 @@ fun CreateEventScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Poster Image Picker Card
+            Text(
+                text = "Event Poster Image",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clickable { posterPickerLauncher.launch("image/*") },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (posterUrl.isNotBlank()) {
+                        PulseImage(
+                            model = posterUrl,
+                            contentDescription = "Event Poster Preview",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryViolet)
+                                .clickable { posterPickerLauncher.launch("image/*") }
+                                .padding(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddAPhoto,
+                                contentDescription = "Change Image",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.AddAPhoto,
+                                contentDescription = null,
+                                tint = PrimaryViolet,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Tap to choose poster photo from gallery 📷",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = PrimaryViolet
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            PulseTextField(
+                value = posterUrl,
+                onValueChange = { posterUrl = it },
+                label = "Or enter Image URL",
+                placeholder = "https://..."
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             PulseTextField(
                 value = venue,
                 onValueChange = { venue = it },
@@ -191,15 +286,6 @@ fun CreateEventScreen(
                 label = "Event Description",
                 placeholder = "Explain what students will learn, experience or win...",
                 singleLine = false
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            PulseTextField(
-                value = posterUrl,
-                onValueChange = { posterUrl = it },
-                label = "Poster Image URL",
-                placeholder = "https://..."
             )
 
             Spacer(modifier = Modifier.height(16.dp))
