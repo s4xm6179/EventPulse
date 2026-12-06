@@ -211,6 +211,14 @@ class UserRepositoryFirebaseImpl(
                 )
 
                 _userProfile.value = profile
+                userPreferences?.setLoggedIn(
+                    loggedIn = true,
+                    email = profile.email,
+                    name = profile.fullName,
+                    university = profile.universityName,
+                    department = profile.department ?: "",
+                    role = profile.role.name
+                )
                 refreshNotifications()
                 true
             } else {

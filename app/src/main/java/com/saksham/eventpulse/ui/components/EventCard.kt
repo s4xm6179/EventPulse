@@ -171,7 +171,19 @@ fun EventCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                CategoryBadge(category = event.category)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CategoryBadge(category = event.category)
+                    event.seatsRemaining?.let { seats ->
+                        if (seats in 1..15) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "🔥 $seats seats left",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = event.title,

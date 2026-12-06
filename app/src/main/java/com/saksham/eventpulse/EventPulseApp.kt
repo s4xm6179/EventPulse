@@ -185,6 +185,13 @@ fun EventPulseApp() {
                         onNotificationsClick = {
                             navController.navigate(Screen.Notifications.route)
                         },
+                        onSeeAllClick = {
+                            navController.navigate(Screen.Explore.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                         onProfileClick = {
                             navController.navigate(Screen.Profile.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }

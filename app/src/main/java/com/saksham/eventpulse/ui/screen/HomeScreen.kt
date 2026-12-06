@@ -58,6 +58,7 @@ fun HomeScreen(
     homeViewModel: HomeViewModel,
     onEventClick: (String) -> Unit,
     onNotificationsClick: () -> Unit,
+    onSeeAllClick: () -> Unit = {},
     onProfileClick: () -> Unit = {}
 ) {
     val uiState by homeViewModel.uiState.collectAsState()
@@ -222,7 +223,9 @@ fun HomeScreen(
 
         // Trending Events Vertical Section
         SectionHeader(
-            title = if (universityName.isNotBlank()) "Campus Events ($universityName)" else "Campus Events"
+            title = if (universityName.isNotBlank()) "Campus Events ($universityName)" else "Campus Events",
+            actionText = "See All",
+            onActionClick = onSeeAllClick
         )
 
         if (uiState.isLoading) {

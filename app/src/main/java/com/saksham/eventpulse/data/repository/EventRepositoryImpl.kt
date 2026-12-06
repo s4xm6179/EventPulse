@@ -113,9 +113,51 @@ class EventRepositoryImpl : EventRepository {
         }
     }
 
+    private fun isSameCollege(c1: String?, c2: String?): Boolean {
+        val s1 = c1?.trim()?.lowercase().orEmpty()
+        val s2 = c2?.trim()?.lowercase().orEmpty()
+        if (s1.isBlank() || s2.isBlank()) return false
+        if (s1 == s2) return true
+        if (s1.contains(s2) || s2.contains(s1)) return true
+
+        fun normalize(s: String): String {
+            return s.replace("col_", "")
+                .replace("_", " ")
+                .replace("university", "")
+                .replace("college", "")
+                .replace("institute of technology", "")
+                .trim()
+        }
+
+        val clean1 = normalize(s1)
+        val clean2 = normalize(s2)
+        if (clean1.isNotBlank() && clean2.isNotBlank()) {
+            if (clean1 == clean2 || clean1.contains(clean2) || clean2.contains(clean1)) return true
+        }
+
+        val isLpu1 = s1 == "col_lpu" || s1 == "lpu" || s1.contains("lovely professional university")
+        val isLpu2 = s2 == "col_lpu" || s2 == "lpu" || s2.contains("lovely professional university")
+        if (isLpu1 && isLpu2) return true
+
+        val isIitb1 = s1 == "col_iit_bombay" || s1 == "iitb" || s1.contains("iit bombay") || s1.contains("iitb")
+        val isIitb2 = s2 == "col_iit_bombay" || s2 == "iitb" || s2.contains("iit bombay") || s2.contains("iitb")
+        if (isIitb1 && isIitb2) return true
+
+        return false
+    }
+
     override fun observeEvents(universityName: String?): Flow<List<Event>> = _events.map { list ->
-        if (universityName.isNullOrEmpty() || universityName == "All Universities") list
-        else list.filter { it.universityName.equals(universityName, ignoreCase = true) || it.universityName == "Tech University" }
+        val cleanFilter = universityName?.trim().orEmpty()
+        if (cleanFilter.isBlank() || cleanFilter.equals("All Universities", ignoreCase = true)) {
+            list
+        } else {
+            list.filter { event ->
+                isSameCollege(event.universityId, cleanFilter) ||
+                        isSameCollege(event.universityName, cleanFilter) ||
+                        event.universityId.equals(cleanFilter, ignoreCase = true) ||
+                        event.universityName.equals(cleanFilter, ignoreCase = true)
+            }
+        }
     }
 
     override fun observeFeaturedEvents(universityName: String?): Flow<List<Event>> = observeEvents(universityName).map { list ->

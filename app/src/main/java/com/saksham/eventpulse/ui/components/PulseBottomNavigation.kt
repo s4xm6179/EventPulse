@@ -5,10 +5,12 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -27,6 +29,7 @@ sealed class BottomNavItem(
     val unselectedIcon: ImageVector
 ) {
     object Home : BottomNavItem("home", "Home", Icons.Default.Home, Icons.Outlined.Home)
+    object Explore : BottomNavItem("explore", "Explore", Icons.Default.Search, Icons.Outlined.Search)
     object MyEvents : BottomNavItem("my_events", "My Events", Icons.Default.ConfirmationNumber, Icons.Outlined.ConfirmationNumber)
     object Organize : BottomNavItem("organizer_dashboard", "Organize", Icons.Default.Dashboard, Icons.Outlined.Dashboard)
     object Profile : BottomNavItem("profile", "Profile", Icons.Default.Person, Icons.Outlined.Person)
@@ -40,6 +43,7 @@ fun PulseBottomNavigation(
 ) {
     val items = listOf(
         BottomNavItem.Home,
+        BottomNavItem.Explore,
         BottomNavItem.MyEvents,
         BottomNavItem.Organize,
         BottomNavItem.Profile

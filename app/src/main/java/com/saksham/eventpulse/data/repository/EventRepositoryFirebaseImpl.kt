@@ -37,15 +37,30 @@ class EventRepositoryFirebaseImpl(
         if (s1 == s2) return true
         if (s1.contains(s2) || s2.contains(s1)) return true
 
-        val clean1 = s1.replace("col_", "").replace("_", " ").replace("university", "").replace("college", "").trim()
-        val clean2 = s2.replace("col_", "").replace("_", " ").replace("university", "").replace("college", "").trim()
-        if (clean1.isNotBlank() && clean2.isNotBlank() && (clean1.contains(clean2) || clean2.contains(clean1))) {
-            return true
+        fun normalize(s: String): String {
+            return s.replace("col_", "")
+                .replace("_", " ")
+                .replace("university", "")
+                .replace("college", "")
+                .replace("institute of technology", "")
+                .trim()
+        }
+
+        val clean1 = normalize(s1)
+        val clean2 = normalize(s2)
+        if (clean1.isNotBlank() && clean2.isNotBlank()) {
+            if (clean1 == clean2 || clean1.contains(clean2) || clean2.contains(clean1)) return true
         }
 
         val isLpu1 = s1 == "col_lpu" || s1 == "lpu" || s1.contains("lovely professional university")
         val isLpu2 = s2 == "col_lpu" || s2 == "lpu" || s2.contains("lovely professional university")
-        return isLpu1 && isLpu2
+        if (isLpu1 && isLpu2) return true
+
+        val isIitb1 = s1 == "col_iit_bombay" || s1 == "iitb" || s1.contains("iit bombay") || s1.contains("iitb")
+        val isIitb2 = s2 == "col_iit_bombay" || s2 == "iitb" || s2.contains("iit bombay") || s2.contains("iitb")
+        if (isIitb1 && isIitb2) return true
+
+        return false
     }
 
     override suspend fun refreshEvents(universityName: String?): Resource<List<Event>> {
@@ -183,11 +198,14 @@ class EventRepositoryFirebaseImpl(
                 "venue" to event.venue,
                 "startTime" to event.startTime,
                 "endTime" to event.endTime,
+                "registrationDeadline" to (event.registrationDeadline ?: (event.startTime - 86400000L)),
                 "capacity" to event.capacity,
                 "registrationCount" to 0,
                 "price" to event.price,
                 "status" to event.status.name,
                 "isFeatured" to event.isFeatured,
+                "requirements" to event.requirements,
+                "rules" to event.rules,
                 "customFormFields" to formFieldsData,
                 "createdAt" to FieldValue.serverTimestamp()
             )
@@ -227,8 +245,13 @@ class EventRepositoryFirebaseImpl(
                 "posterUrl" to event.posterUrl,
                 "category" to event.category.name,
                 "venue" to event.venue,
+                "startTime" to event.startTime,
+                "endTime" to event.endTime,
+                "registrationDeadline" to (event.registrationDeadline ?: (event.startTime - 86400000L)),
                 "capacity" to (event.capacity ?: 0),
                 "price" to event.price,
+                "requirements" to event.requirements,
+                "rules" to event.rules,
                 "customFormFields" to formFieldsData,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -653,6 +676,13 @@ class EventRepositoryFirebaseImpl(
             val regCount = (data["registrationCount"] as? Number)?.toInt() ?: 0
             val price = (data["price"] as? Number)?.toDouble() ?: 0.0
 
+            val startTime = (data["startTime"] as? Number)?.toLong() ?: System.currentTimeMillis()
+            val endTime = (data["endTime"] as? Number)?.toLong() ?: (startTime + 86400000L)
+            val regDeadline = (data["registrationDeadline"] as? Number)?.toLong()
+            val isFeatured = data["isFeatured"] as? Boolean ?: false
+            val requirements = (data["requirements"] as? List<String>) ?: emptyList()
+            val rules = data["rules"] as? String ?: ""
+
             val customFieldsList = (data["customFormFields"] as? List<Map<String, Any>>)?.mapNotNull { map ->
                 val fId = map["id"] as? String ?: return@mapNotNull null
                 val fTitle = map["title"] as? String ?: ""
@@ -677,9 +707,15 @@ class EventRepositoryFirebaseImpl(
                 universityId = universityId,
                 universityName = universityName,
                 venue = venue,
+                startTime = startTime,
+                endTime = endTime,
+                registrationDeadline = regDeadline,
                 capacity = capacity,
                 registrationCount = regCount,
                 price = price,
+                requirements = requirements,
+                rules = rules,
+                isFeatured = isFeatured,
                 customFormFields = customFieldsList,
                 status = EventStatus.PUBLISHED
             )
@@ -698,6 +734,10 @@ class EventRepositoryFirebaseImpl(
             val studentEmail = data["studentEmail"] as? String ?: ""
             val ticketCode = data["ticketCode"] as? String ?: ""
             val checkedIn = data["checkedIn"] as? Boolean ?: false
+            val statusStr = data["status"] as? String ?: "CONFIRMED"
+            val status = try { RegistrationStatus.valueOf(statusStr.uppercase()) } catch (_: Exception) { RegistrationStatus.CONFIRMED }
+            val registeredAt = (data["registeredAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+            val checkedInAt = (data["checkedInAt"] as? Number)?.toLong()
 
             val responsesList = (data["formResponses"] as? List<Map<String, Any>>)?.mapNotNull { map ->
                 val fId = map["fieldId"] as? String ?: return@mapNotNull null
@@ -713,8 +753,10 @@ class EventRepositoryFirebaseImpl(
                 studentName = studentName,
                 studentEmail = studentEmail,
                 ticketCode = ticketCode,
-                status = RegistrationStatus.CONFIRMED,
+                status = status,
                 checkedIn = checkedIn,
+                registeredAt = registeredAt,
+                checkedInAt = checkedInAt,
                 formResponses = responsesList
             )
         } catch (e: Exception) {

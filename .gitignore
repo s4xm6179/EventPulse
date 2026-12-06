@@ -14,7 +14,7 @@ local.properties
 .externalNativeBuild
 .cxx
 
-# Backend Exclusions
+# Backend & Rule Tests Exclusions
 backend/node_modules/
 backend/dist/
 backend/.env
@@ -22,3 +22,4 @@ backend/.env.local
 backend/.env.*.local
 backend/*.log
 backend/coverage/
+firebase-rules-tests/node_modules/
