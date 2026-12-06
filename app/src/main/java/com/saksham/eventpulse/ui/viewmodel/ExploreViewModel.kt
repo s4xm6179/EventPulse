@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,14 +46,15 @@ class ExploreViewModel(
             combine(
                 eventRepository.observeEvents(if (uniName.isEmpty()) null else uniName),
                 eventRepository.observeSavedEventIds(),
-                _query.debounce(300L)
-            ) { events, savedIds, searchQuery -> Triple(events, savedIds, searchQuery) },
+                _query
+            ) { events, savedIds, rawQuery -> Triple(events, savedIds, rawQuery) },
             combine(
                 _selectedCategory,
                 _isFreeOnly,
                 _isFilterSheetVisible
             ) { category, freeOnly, sheetVisible -> Triple(category, freeOnly, sheetVisible) }
-        ) { (events, savedIds, searchQuery), (category, freeOnly, sheetVisible) ->
+        ) { (events, savedIds, rawQuery), (category, freeOnly, sheetVisible) ->
+            val searchQuery = rawQuery.trim()
             val filtered = events.filter { event ->
                 val matchesQuery = searchQuery.isBlank() ||
                         event.title.contains(searchQuery, ignoreCase = true) ||
@@ -70,7 +70,7 @@ class ExploreViewModel(
 
             ExploreUiState(
                 events = filtered,
-                query = searchQuery,
+                query = rawQuery,
                 selectedCategory = category,
                 isFreeOnly = freeOnly,
                 savedEventIds = savedIds,
