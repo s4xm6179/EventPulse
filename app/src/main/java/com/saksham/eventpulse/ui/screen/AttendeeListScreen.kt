@@ -1,8 +1,11 @@
 package com.saksham.eventpulse.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,12 +24,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +58,7 @@ import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import com.saksham.eventpulse.ui.theme.StatusSuccess
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AttendeeListScreen(
     eventId: String,
@@ -63,6 +70,9 @@ fun AttendeeListScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
     var selectedRegForResponses by remember { mutableStateOf<EventRegistration?>(null) }
+    var showQrScannerModal by remember { mutableStateOf(false) }
+    var scannedTicketCode by remember { mutableStateOf("") }
+    var isCheckingInCode by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun loadData() {
@@ -116,6 +126,12 @@ fun AttendeeListScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            PulseButton(
+                text = "📷 Scan QR",
+                onClick = { showQrScannerModal = true },
+                modifier = Modifier.width(115.dp).height(40.dp)
+            )
         }
 
         if (errorMessage != null) {
@@ -243,6 +259,104 @@ fun AttendeeListScreen(
                     }
                 }
             }
+        }
+
+        // QR Code Scanner / Pass Code Verification Modal
+        if (showQrScannerModal) {
+            AlertDialog(
+                onDismissRequest = {
+                    showQrScannerModal = false
+                    scannedTicketCode = ""
+                },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Default.QrCodeScanner, contentDescription = null, tint = PrimaryViolet)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Scan Ticket / Pass Code")
+                    }
+                },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            text = "Scan the student's digital pass QR code or type/paste their ticket pass code below to check them into ${event?.title ?: "the event"}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        OutlinedTextField(
+                            value = scannedTicketCode,
+                            onValueChange = { scannedTicketCode = it },
+                            placeholder = { Text("e.g. EP-LPU-8821") },
+                            label = { Text("Pass Code / QR Data") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val pendingStudents = registrations.filter { !it.checkedIn }
+                        if (pendingStudents.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Or tap student ticket to simulate camera scan:",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = PrimaryViolet
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                pendingStudents.take(6).forEach { student ->
+                                    SuggestionChip(
+                                        onClick = { scannedTicketCode = student.ticketCode },
+                                        label = { Text("📷 ${student.studentName.split(" ").first()}: ${student.ticketCode}") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    PulseButton(
+                        text = "Verify & Check In Pass 🎟️",
+                        isLoading = isCheckingInCode,
+                        enabled = scannedTicketCode.isNotBlank(),
+                        onClick = {
+                            val codeToVerify = scannedTicketCode.trim()
+                            if (codeToVerify.isNotBlank()) {
+                                isCheckingInCode = true
+                                scope.launch {
+                                    when (val res = eventRepository.checkInAttendee(codeToVerify)) {
+                                        is Resource.Success -> {
+                                            isCheckingInCode = false
+                                            showQrScannerModal = false
+                                            scannedTicketCode = ""
+                                            successMessage = "✅ Pass $codeToVerify verified! Student checked in successfully!"
+                                            errorMessage = null
+                                            loadData()
+                                        }
+                                        is Resource.Error -> {
+                                            isCheckingInCode = false
+                                            errorMessage = res.message ?: "Ticket verification failed."
+                                            successMessage = null
+                                        }
+                                        is Resource.Loading -> {}
+                                    }
+                                }
+                            }
+                        }
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showQrScannerModal = false
+                        scannedTicketCode = ""
+                    }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
 
         if (selectedRegForResponses != null) {
