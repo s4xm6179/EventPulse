@@ -32,13 +32,19 @@ object DateUtils {
     }
 
     fun formatDateTimeRange(startTime: Long, endTime: Long): String {
-        val dateStr = formatDate(startTime)
+        if (startTime <= 0L) return "TBA"
+        val startDateStr = formatDateShort(startTime)
         val startTimeStr = formatTime(startTime)
+
+        if (endTime <= 0L) return "$startDateStr • $startTimeStr"
+
+        val endDateStr = formatDateShort(endTime)
         val endTimeStr = formatTime(endTime)
-        return if (endTimeStr.isNotEmpty()) {
-            "$dateStr • $startTimeStr - $endTimeStr"
+
+        return if (startDateStr == endDateStr) {
+            "$startDateStr • $startTimeStr - $endTimeStr"
         } else {
-            "$dateStr • $startTimeStr"
+            "$startDateStr, $startTimeStr - $endDateStr, $endTimeStr"
         }
     }
 }
