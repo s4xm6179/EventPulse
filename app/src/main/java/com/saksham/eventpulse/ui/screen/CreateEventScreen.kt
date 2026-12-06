@@ -84,11 +84,18 @@ fun CreateEventScreen(
     var requirements by remember { mutableStateOf("Bring valid student ID") }
     var rules by remember { mutableStateOf("Respect campus code of conduct") }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val posterPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
-            posterUrl = it.toString()
+            val compressedBytes = com.saksham.eventpulse.data.remote.ImageStorageUploader.compressUriToBytes(context, it)
+            if (compressedBytes != null) {
+                val base64 = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
+                posterUrl = "data:image/jpeg;base64,$base64"
+            } else {
+                posterUrl = it.toString()
+            }
         }
     }
 

@@ -20,7 +20,7 @@ object ImageStorageUploader {
 
         return try {
             val uri = Uri.parse(clean)
-            val compressedBytes = compressImageUri(context, uri) ?: return clean
+            val compressedBytes = compressUriToBytes(context, uri) ?: return clean
 
             try {
                 val storageRef = FirebaseStorage.getInstance().reference.child(storagePath)
@@ -28,7 +28,6 @@ object ImageStorageUploader {
                 val downloadUrl = storageRef.downloadUrl.await()
                 downloadUrl.toString()
             } catch (_: Exception) {
-                // Fallback for dev mode / uninitialized Storage bucket: Encode compressed bytes (~100KB) into Base64 data URI
                 val base64 = Base64.encodeToString(compressedBytes, Base64.NO_WRAP)
                 "data:image/jpeg;base64,$base64"
             }
@@ -37,7 +36,7 @@ object ImageStorageUploader {
         }
     }
 
-    private fun compressImageUri(context: Context, uri: Uri, maxDimension: Int = 1080, quality: Int = 75): ByteArray? {
+    fun compressUriToBytes(context: Context, uri: Uri, maxDimension: Int = 1080, quality: Int = 75): ByteArray? {
         return try {
             val inputStream1 = context.contentResolver.openInputStream(uri) ?: return null
             val options = BitmapFactory.Options().apply {

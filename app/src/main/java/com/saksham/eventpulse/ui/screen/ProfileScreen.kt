@@ -75,17 +75,24 @@ fun ProfileScreen(
     var editDept by remember(user) { mutableStateOf(user?.department ?: "") }
     var editPhotoUrl by remember(user) { mutableStateOf(user?.photoUrl ?: "") }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
-            val photoUriString = it.toString()
-            editPhotoUrl = photoUriString
+            val compressedBytes = com.saksham.eventpulse.data.remote.ImageStorageUploader.compressUriToBytes(context, it)
+            val photoData = if (compressedBytes != null) {
+                val base64 = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
+                "data:image/jpeg;base64,$base64"
+            } else {
+                it.toString()
+            }
+            editPhotoUrl = photoData
             profileViewModel.updateProfileDetails(
                 name = user?.fullName ?: "",
                 university = user?.universityName ?: "",
                 department = user?.department ?: "",
-                photoUrl = photoUriString
+                photoUrl = photoData
             )
         }
     }
