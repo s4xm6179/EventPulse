@@ -65,7 +65,7 @@ fun EventPulseApp() {
 
     val eventRepository: EventRepository = remember(USE_FIREBASE_DATA) {
         if (USE_FIREBASE_DATA) {
-            EventRepositoryFirebaseImpl()
+            EventRepositoryFirebaseImpl(context)
         } else {
             EventRepositoryImpl()
         }
@@ -73,7 +73,7 @@ fun EventPulseApp() {
 
     val userRepository: UserRepository = remember(USE_FIREBASE_AUTH) {
         if (USE_FIREBASE_AUTH) {
-            UserRepositoryFirebaseImpl(userPreferences)
+            UserRepositoryFirebaseImpl(context, userPreferences)
         } else {
             UserRepositoryImpl(userPreferences)
         }

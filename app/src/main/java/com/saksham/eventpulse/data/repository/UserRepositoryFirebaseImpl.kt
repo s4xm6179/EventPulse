@@ -1,5 +1,6 @@
 package com.saksham.eventpulse.data.repository
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 
 class UserRepositoryFirebaseImpl(
+    private val context: Context? = null,
     private val userPreferences: UserPreferences? = null,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -283,24 +285,34 @@ class UserRepositoryFirebaseImpl(
     override suspend fun updateProfile(profile: UserProfile): Resource<UserProfile> {
         val currentUser = auth.currentUser ?: return Resource.Error("User not signed in.")
         return try {
+            val photoUrlToSave = if (context != null && !profile.photoUrl.isNullOrBlank()) {
+                com.saksham.eventpulse.data.remote.ImageStorageUploader.processAndUploadImage(
+                    context, profile.photoUrl, "avatars/${currentUser.uid}.jpg"
+                )
+            } else {
+                profile.photoUrl
+            }
+
+            val savedProfile = profile.copy(photoUrl = photoUrlToSave)
+
             val updateData = hashMapOf<String, Any?>(
-                "fullName" to profile.fullName,
-                "photoUrl" to profile.photoUrl,
-                "universityName" to profile.universityName,
-                "department" to (profile.department ?: ""),
+                "fullName" to savedProfile.fullName,
+                "photoUrl" to savedProfile.photoUrl,
+                "universityName" to savedProfile.universityName,
+                "department" to (savedProfile.department ?: ""),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
             firestore.collection("users").document(currentUser.uid).update(updateData).await()
 
-            _userProfile.value = profile.copy(updatedAt = System.currentTimeMillis())
+            _userProfile.value = savedProfile.copy(updatedAt = System.currentTimeMillis())
             userPreferences?.setUserDetails(
-                name = profile.fullName,
-                email = profile.email,
-                university = profile.universityName,
-                department = profile.department ?: "",
-                role = profile.role.name,
-                photoUrl = profile.photoUrl ?: ""
+                name = savedProfile.fullName,
+                email = savedProfile.email,
+                university = savedProfile.universityName,
+                department = savedProfile.department ?: "",
+                role = savedProfile.role.name,
+                photoUrl = savedProfile.photoUrl ?: ""
             )
             Resource.Success(_userProfile.value)
         } catch (e: Exception) {

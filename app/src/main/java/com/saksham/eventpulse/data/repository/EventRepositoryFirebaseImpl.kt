@@ -1,10 +1,11 @@
 package com.saksham.eventpulse.data.repository
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.saksham.eventpulse.core.Resource
- import com.saksham.eventpulse.data.sample.SampleData
+import com.saksham.eventpulse.data.sample.SampleData
 import com.saksham.eventpulse.domain.model.College
 import com.saksham.eventpulse.domain.model.Event
 import com.saksham.eventpulse.domain.model.EventCategory
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class EventRepositoryFirebaseImpl(
+    private val context: Context? = null,
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) : EventRepository {
@@ -173,6 +175,15 @@ class EventRepositoryFirebaseImpl(
         val user = auth.currentUser ?: return Resource.Error("Authentication required.")
         return try {
             val eventId = if (event.id.isNotBlank()) event.id else "ev_${System.currentTimeMillis()}"
+
+            val posterUrlToSave = if (context != null && event.posterUrl.isNotBlank()) {
+                com.saksham.eventpulse.data.remote.ImageStorageUploader.processAndUploadImage(
+                    context, event.posterUrl, "event_posters/poster_${eventId}.jpg"
+                )
+            } else {
+                event.posterUrl
+            }
+
             val formFieldsData = event.customFormFields.map { field ->
                 mapOf(
                     "id" to field.id,
@@ -189,7 +200,7 @@ class EventRepositoryFirebaseImpl(
             val data = hashMapOf(
                 "title" to event.title,
                 "description" to event.description,
-                "posterUrl" to event.posterUrl,
+                "posterUrl" to posterUrlToSave,
                 "category" to event.category.name,
                 "organizerId" to user.uid,
                 "organizerName" to event.organizerName.ifBlank { "Campus Society" },
@@ -212,7 +223,7 @@ class EventRepositoryFirebaseImpl(
 
             firestore.collection("events").document(eventId).set(data).await()
 
-            val created = event.copy(id = eventId, organizerId = user.uid, registrationCount = 0)
+            val created = event.copy(id = eventId, posterUrl = posterUrlToSave, organizerId = user.uid, registrationCount = 0)
             val currentList = _events.value.toMutableList()
             currentList.add(0, created)
             _events.value = currentList
@@ -226,6 +237,14 @@ class EventRepositoryFirebaseImpl(
     override suspend fun updateEvent(event: Event): Resource<Event> {
         if (auth.currentUser == null) return Resource.Error("Authentication required.")
         return try {
+            val posterUrlToSave = if (context != null && event.posterUrl.isNotBlank()) {
+                com.saksham.eventpulse.data.remote.ImageStorageUploader.processAndUploadImage(
+                    context, event.posterUrl, "event_posters/poster_${event.id}.jpg"
+                )
+            } else {
+                event.posterUrl
+            }
+
             val formFieldsData = event.customFormFields.map { field ->
                 mapOf(
                     "id" to field.id,
@@ -242,7 +261,7 @@ class EventRepositoryFirebaseImpl(
             val updateData: Map<String, Any> = hashMapOf(
                 "title" to event.title,
                 "description" to event.description,
-                "posterUrl" to event.posterUrl,
+                "posterUrl" to posterUrlToSave,
                 "category" to event.category.name,
                 "venue" to event.venue,
                 "startTime" to event.startTime,
@@ -258,9 +277,10 @@ class EventRepositoryFirebaseImpl(
 
             firestore.collection("events").document(event.id).update(updateData).await()
 
-            val currentList = _events.value.map { if (it.id == event.id) event else it }
+            val updatedEvent = event.copy(posterUrl = posterUrlToSave)
+            val currentList = _events.value.map { if (it.id == event.id) updatedEvent else it }
             _events.value = currentList
-            Resource.Success(event)
+            Resource.Success(updatedEvent)
         } catch (e: Exception) {
             Resource.Error(e.localizedMessage ?: "Failed to update event.")
         }
