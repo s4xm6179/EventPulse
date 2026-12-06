@@ -93,12 +93,12 @@ export async function toggleSaveEvent(req: AuthenticatedRequest, res: Response) 
       await prisma.savedEvent.delete({
         where: { userId_eventId: { userId, eventId } }
       });
-      return res.status(200).json({ success: true, isSaved: false, message: 'Event removed from saved list.' });
+      return res.status(200).json({ success: true, data: { isSaved: false }, message: 'Event removed from saved list.' });
     } else {
       await prisma.savedEvent.create({
         data: { userId, eventId }
       });
-      return res.status(200).json({ success: true, isSaved: true, message: 'Event saved!' });
+      return res.status(200).json({ success: true, data: { isSaved: true }, message: 'Event saved!' });
     }
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message || 'Error toggling saved event.' });
