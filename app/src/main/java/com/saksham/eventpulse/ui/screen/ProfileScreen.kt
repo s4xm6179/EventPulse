@@ -1,5 +1,8 @@
 package com.saksham.eventpulse.ui.screen
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
@@ -50,7 +53,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.saksham.eventpulse.BuildConfig
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseImage
@@ -71,9 +73,22 @@ fun ProfileScreen(
     var editName by remember(user) { mutableStateOf(user?.fullName ?: "") }
     var editUni by remember(user) { mutableStateOf(user?.universityName ?: "") }
     var editDept by remember(user) { mutableStateOf(user?.department ?: "") }
+    var editPhotoUrl by remember(user) { mutableStateOf(user?.photoUrl ?: "") }
 
-    var isServerUrlDialogOpen by remember { mutableStateOf(false) }
-    var editServerUrl by remember(uiState.serverUrl) { mutableStateOf(uiState.serverUrl) }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            val photoUriString = it.toString()
+            editPhotoUrl = photoUriString
+            profileViewModel.updateProfileDetails(
+                name = user?.fullName ?: "",
+                university = user?.universityName ?: "",
+                department = user?.department ?: "",
+                photoUrl = photoUriString
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -118,14 +133,33 @@ fun ProfileScreen(
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                PulseImage(
-                    model = user?.photoUrl,
-                    contentDescription = "Avatar",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(CircleShape)
-                )
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    PulseImage(
+                        model = user?.photoUrl,
+                        contentDescription = "Avatar",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(CircleShape)
+                            .clickable { photoPickerLauncher.launch("image/*") }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryViolet)
+                            .clickable { photoPickerLauncher.launch("image/*") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddAPhoto,
+                            contentDescription = "Change Photo",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -154,7 +188,7 @@ fun ProfileScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${user?.universityName ?: "Tech University"} • ${user?.department ?: "Computer Science"}",
+                        text = "${user?.universityName ?: "University"} • ${user?.department ?: "Department"}",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -294,7 +328,7 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Saved Events",
+                        text = "Bookmarked Events",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -367,41 +401,6 @@ fun ProfileScreen(
                         colors = SwitchDefaults.colors(checkedThumbColor = PrimaryViolet)
                     )
                 }
-
-                if (BuildConfig.ENABLE_DEV_SERVER_CONFIG) {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { isServerUrlDialogOpen = true },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Dns,
-                            contentDescription = null,
-                            tint = PrimaryViolet
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Backend Server URL (Dev)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = uiState.serverUrl,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            text = "Edit",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = PrimaryViolet
-                        )
-                    }
-                }
             }
         }
 
@@ -448,6 +447,12 @@ fun ProfileScreen(
                         onValueChange = { editDept = it },
                         label = "Department"
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PulseTextField(
+                        value = editPhotoUrl,
+                        onValueChange = { editPhotoUrl = it },
+                        label = "Profile Photo URL (or tap camera icon above)"
+                    )
                 }
             },
             confirmButton = {
@@ -455,7 +460,8 @@ fun ProfileScreen(
                     profileViewModel.updateProfileDetails(
                         name = editName,
                         university = editUni,
-                        department = editDept
+                        department = editDept,
+                        photoUrl = editPhotoUrl
                     )
                 }) {
                     Text(text = "Save", color = PrimaryViolet, fontWeight = FontWeight.Bold)
@@ -463,47 +469,6 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { profileViewModel.toggleEditModal(false) }) {
-                    Text(text = "Cancel")
-                }
-            }
-        )
-    }
-
-    // Edit Server URL Dialog (Dev Builds Only)
-    if (isServerUrlDialogOpen && BuildConfig.ENABLE_DEV_SERVER_CONFIG) {
-        AlertDialog(
-            onDismissRequest = { isServerUrlDialogOpen = false },
-            title = {
-                Text(
-                    text = "Configure Backend Server URL",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Emulator: http://10.0.2.2:5000/api/v1/\nPhysical Phone: http://<YOUR_LAN_IP>:5000/api/v1/",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PulseTextField(
-                        value = editServerUrl,
-                        onValueChange = { editServerUrl = it },
-                        label = "Backend API Base URL"
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    profileViewModel.updateServerUrl(editServerUrl)
-                    isServerUrlDialogOpen = false
-                }) {
-                    Text(text = "Save", color = PrimaryViolet, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { isServerUrlDialogOpen = false }) {
                     Text(text = "Cancel")
                 }
             }

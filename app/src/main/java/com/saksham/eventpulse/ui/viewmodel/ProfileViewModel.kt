@@ -129,13 +129,14 @@ class ProfileViewModel(
         }
     }
 
-    fun updateProfileDetails(name: String, university: String, department: String) {
+    fun updateProfileDetails(name: String, university: String, department: String, photoUrl: String? = null) {
         val current = uiState.value.userProfile ?: return
         viewModelScope.launch {
             val updated = current.copy(
                 fullName = name,
                 universityName = university,
-                department = department
+                department = department,
+                photoUrl = photoUrl ?: current.photoUrl
             )
             userRepository.updateProfile(updated)
             userPreferences.setUserDetails(

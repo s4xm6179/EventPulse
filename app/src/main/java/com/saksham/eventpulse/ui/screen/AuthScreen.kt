@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,8 +47,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.saksham.eventpulse.BuildConfig
-import com.saksham.eventpulse.data.remote.api.ApiClient
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseTextField
@@ -192,7 +188,7 @@ fun AuthScreen(
                 value = uiState.university,
                 onValueChange = { authViewModel.onUniversityChange(it) },
                 label = "University / College",
-                placeholder = "e.g. Tech University, Stanford, MIT",
+                placeholder = "e.g. Lovely Professional University, Stanford, MIT",
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.School, contentDescription = null)
                 }
@@ -268,60 +264,6 @@ fun AuthScreen(
             }
         )
 
-        if (BuildConfig.ENABLE_DEV_SERVER_CONFIG) {
-            var showServerDialog by remember { mutableStateOf(false) }
-            var tempServerUrl by remember { mutableStateOf(ApiClient.getServerUrl()) }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            TextButton(
-                onClick = { showServerDialog = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(
-                    text = "⚙️ Dev: Server URL (${ApiClient.getServerUrl()})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PrimaryViolet
-                )
-            }
-
-            if (showServerDialog) {
-                AlertDialog(
-                    onDismissRequest = { showServerDialog = false },
-                    title = { Text("Configure Backend Server URL") },
-                    text = {
-                        Column {
-                            Text(
-                                text = "Enter laptop local LAN IP for physical device testing (e.g. http://192.168.x.x:5000/api/v1/) or emulator IP (http://10.0.2.2:5000/api/v1/).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            PulseTextField(
-                                value = tempServerUrl,
-                                onValueChange = { tempServerUrl = it },
-                                label = "Base Server URL",
-                                placeholder = "http://10.0.2.2:5000/api/v1/"
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        PulseButton(
-                            text = "Save URL",
-                            onClick = {
-                                authViewModel.updateServerUrl(tempServerUrl)
-                                showServerDialog = false
-                            },
-                            modifier = Modifier.width(110.dp)
-                        )
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showServerDialog = false }) {
-                            Text("Cancel")
-                        }
-                    }
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }
