@@ -143,7 +143,9 @@ class ProfileViewModel(
                 name = name,
                 email = current.email,
                 university = university,
-                department = department
+                department = department,
+                role = current.role.name,
+                photoUrl = updated.photoUrl ?: ""
             )
             cloudSyncEngine.updateAccountDetails(
                 uid = current.uid,

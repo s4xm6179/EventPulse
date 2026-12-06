@@ -25,6 +25,7 @@ class UserPreferences(private val context: Context) {
         private val KEY_UNIVERSITY = stringPreferencesKey("university")
         private val KEY_DEPARTMENT = stringPreferencesKey("department")
         private val KEY_USER_ROLE = stringPreferencesKey("user_role")
+        private val KEY_PHOTO_URL = stringPreferencesKey("photo_url")
         private val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
         private val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")
         private val KEY_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
@@ -110,12 +111,19 @@ class UserPreferences(private val context: Context) {
             preferences[KEY_USER_ROLE] ?: "STUDENT"
         }
 
+    val userPhotoUrl: Flow<String> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences ->
+            preferences[KEY_PHOTO_URL] ?: ""
+        }
+
     suspend fun setUserDetails(
         name: String,
         email: String,
         university: String,
         department: String,
-        role: String = "STUDENT"
+        role: String = "STUDENT",
+        photoUrl: String = ""
     ) {
         context.dataStore.edit { preferences ->
             preferences[KEY_USER_NAME] = name
@@ -123,10 +131,19 @@ class UserPreferences(private val context: Context) {
             preferences[KEY_UNIVERSITY] = university
             preferences[KEY_DEPARTMENT] = department
             preferences[KEY_USER_ROLE] = role
+            if (photoUrl.isNotEmpty()) preferences[KEY_PHOTO_URL] = photoUrl
         }
     }
 
-    suspend fun setLoggedIn(loggedIn: Boolean, email: String = "", name: String = "", university: String = "", department: String = "", role: String = "STUDENT") {
+    suspend fun setLoggedIn(
+        loggedIn: Boolean,
+        email: String = "",
+        name: String = "",
+        university: String = "",
+        department: String = "",
+        role: String = "STUDENT",
+        photoUrl: String = ""
+    ) {
         context.dataStore.edit { preferences ->
             preferences[KEY_IS_LOGGED_IN] = loggedIn
             if (email.isNotEmpty()) preferences[KEY_USER_EMAIL] = email
@@ -134,6 +151,7 @@ class UserPreferences(private val context: Context) {
             preferences[KEY_UNIVERSITY] = university
             if (department.isNotEmpty()) preferences[KEY_DEPARTMENT] = department
             preferences[KEY_USER_ROLE] = role
+            if (photoUrl.isNotEmpty()) preferences[KEY_PHOTO_URL] = photoUrl
         }
     }
 
@@ -156,6 +174,7 @@ class UserPreferences(private val context: Context) {
             preferences[KEY_UNIVERSITY] = ""
             preferences[KEY_DEPARTMENT] = ""
             preferences[KEY_USER_ROLE] = "STUDENT"
+            preferences[KEY_PHOTO_URL] = ""
         }
     }
 

@@ -158,7 +158,8 @@ class UserRepositoryFirebaseImpl(
                 name = profile.fullName,
                 university = profile.universityName,
                 department = profile.department ?: "",
-                role = profile.role.name
+                role = profile.role.name,
+                photoUrl = profile.photoUrl ?: ""
             )
 
             _userProfile.value = profile
@@ -217,7 +218,8 @@ class UserRepositoryFirebaseImpl(
                     name = profile.fullName,
                     university = profile.universityName,
                     department = profile.department ?: "",
-                    role = profile.role.name
+                    role = profile.role.name,
+                    photoUrl = profile.photoUrl ?: ""
                 )
                 refreshNotifications()
                 true
@@ -281,8 +283,9 @@ class UserRepositoryFirebaseImpl(
     override suspend fun updateProfile(profile: UserProfile): Resource<UserProfile> {
         val currentUser = auth.currentUser ?: return Resource.Error("User not signed in.")
         return try {
-            val updateData = hashMapOf<String, Any>(
+            val updateData = hashMapOf<String, Any?>(
                 "fullName" to profile.fullName,
+                "photoUrl" to profile.photoUrl,
                 "universityName" to profile.universityName,
                 "department" to (profile.department ?: ""),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -296,7 +299,8 @@ class UserRepositoryFirebaseImpl(
                 email = profile.email,
                 university = profile.universityName,
                 department = profile.department ?: "",
-                role = profile.role.name
+                role = profile.role.name,
+                photoUrl = profile.photoUrl ?: ""
             )
             Resource.Success(_userProfile.value)
         } catch (e: Exception) {
