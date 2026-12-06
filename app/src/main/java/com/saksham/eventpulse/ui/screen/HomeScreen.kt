@@ -2,7 +2,6 @@ package com.saksham.eventpulse.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
@@ -48,7 +46,6 @@ import com.saksham.eventpulse.ui.components.EventCardSkeleton
 import com.saksham.eventpulse.ui.components.FeaturedEventCard
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseImage
-import com.saksham.eventpulse.ui.components.PulseTextField
 import com.saksham.eventpulse.ui.components.SectionHeader
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import com.saksham.eventpulse.ui.viewmodel.HomeViewModel
@@ -165,24 +162,7 @@ fun HomeScreen(
             }
         }
 
-        // Live Search Input Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp)
-        ) {
-            PulseTextField(
-                value = uiState.searchQuery,
-                onValueChange = { homeViewModel.onSearchQueryChange(it) },
-                label = "",
-                placeholder = "Search hackathons, workshops, campus events...",
-                leadingIcon = {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = PrimaryViolet)
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Category Chips Row
         LazyRow(
