@@ -177,7 +177,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = if (universityName.isNotBlank()) "Explore ${universityName}'s Live Events" else "Discover Campus Experiences",
+                        text = if (universityName.isNotBlank()) "Explore $universityName's Live Events" else "Discover Campus Experiences",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = Color.White
                     )
