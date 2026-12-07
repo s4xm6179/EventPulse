@@ -44,7 +44,12 @@ fun PulseImage(
                         try {
                             val base64Data = s.substringAfter(",").trim()
                             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (bitmap != null) {
+                                android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+                            } else {
+                                "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
+                            }
                         } catch (_: Exception) {
                             "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
                         }
