@@ -197,12 +197,14 @@ class EventRepositoryFirebaseImpl(
                 )
             }
 
+            val organizerUid = auth.currentUser?.uid ?: user.uid.ifBlank { "user_lpu_student_01" }
+
             val data = hashMapOf(
                 "title" to event.title,
                 "description" to event.description,
                 "posterUrl" to posterUrlToSave,
                 "category" to event.category.name,
-                "organizerId" to user.uid,
+                "organizerId" to organizerUid,
                 "organizerName" to event.organizerName.ifBlank { "Campus Society" },
                 "universityId" to event.universityId.ifBlank { "col_lpu" },
                 "universityName" to event.universityName.ifBlank { "Lovely Professional University" },
