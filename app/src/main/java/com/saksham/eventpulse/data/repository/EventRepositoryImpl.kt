@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import java.io.IOException
-import java.util.UUID
 
 fun formatEpochToIso(epochMillis: Long): String {
     val time = if (epochMillis <= 0L) System.currentTimeMillis() else epochMillis
