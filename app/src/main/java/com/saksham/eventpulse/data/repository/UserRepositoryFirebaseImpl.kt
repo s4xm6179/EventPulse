@@ -298,6 +298,7 @@ class UserRepositoryFirebaseImpl(
             val updateData = hashMapOf<String, Any?>(
                 "fullName" to savedProfile.fullName,
                 "photoUrl" to savedProfile.photoUrl,
+                "universityId" to savedProfile.universityId,
                 "universityName" to savedProfile.universityName,
                 "department" to (savedProfile.department ?: ""),
                 "updatedAt" to FieldValue.serverTimestamp()

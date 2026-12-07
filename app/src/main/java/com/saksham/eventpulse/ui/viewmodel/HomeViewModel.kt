@@ -39,7 +39,7 @@ class HomeViewModel(
     private val _searchQuery = MutableStateFlow("")
 
     val uiState: StateFlow<HomeUiState> = userRepository.observeCurrentUser().flatMapLatest { user ->
-        val collegeFilter = if (user.primaryCollegeId.isNotBlank()) user.primaryCollegeId else user.universityName.trim()
+        val collegeFilter = user.universityName.trim().ifBlank { user.primaryCollegeName.trim() }
         combine(
             eventRepository.observeEvents(collegeFilter),
             eventRepository.observeFeaturedEvents(collegeFilter),

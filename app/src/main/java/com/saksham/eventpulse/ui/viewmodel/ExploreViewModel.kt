@@ -41,7 +41,7 @@ class ExploreViewModel(
     private val _isFilterSheetVisible = MutableStateFlow(false)
 
     val uiState: StateFlow<ExploreUiState> = userRepository.observeCurrentUser().flatMapLatest { user ->
-        val collegeFilter = if (user.primaryCollegeId.isNotBlank()) user.primaryCollegeId else user.universityName.trim()
+        val collegeFilter = user.universityName.trim().ifBlank { user.primaryCollegeName.trim() }
         combine(
             combine(
                 eventRepository.observeEvents(if (collegeFilter.isEmpty()) null else collegeFilter),

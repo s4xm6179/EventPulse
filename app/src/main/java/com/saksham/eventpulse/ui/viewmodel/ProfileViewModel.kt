@@ -132,26 +132,38 @@ class ProfileViewModel(
     fun updateProfileDetails(name: String, university: String, department: String, photoUrl: String? = null) {
         val current = uiState.value.userProfile ?: return
         viewModelScope.launch {
+            val cleanUni = university.trim()
+            val newCollegeId = if (cleanUni.contains("Lovely Professional University", ignoreCase = true) || cleanUni.equals("LPU", ignoreCase = true)) {
+                "col_lpu"
+            } else if (cleanUni.contains("IIT Bombay", ignoreCase = true) || cleanUni.equals("IITB", ignoreCase = true)) {
+                "col_iit_bombay"
+            } else {
+                "col_" + cleanUni.lowercase().replace(" ", "_").replace("[^a-z0-9_]".toRegex(), "")
+            }
+
             val updated = current.copy(
-                fullName = name,
-                universityName = university,
-                department = department,
+                fullName = name.trim(),
+                primaryCollegeId = newCollegeId,
+                primaryCollegeName = cleanUni,
+                universityId = newCollegeId,
+                universityName = cleanUni,
+                department = department.trim(),
                 photoUrl = photoUrl ?: current.photoUrl
             )
             userRepository.updateProfile(updated)
             userPreferences.setUserDetails(
-                name = name,
+                name = updated.fullName,
                 email = current.email,
-                university = university,
-                department = department,
+                university = cleanUni,
+                department = updated.department ?: "",
                 role = current.role.name,
                 photoUrl = updated.photoUrl ?: ""
             )
             cloudSyncEngine.updateAccountDetails(
                 uid = current.uid,
-                fullName = name,
-                university = university,
-                department = department
+                fullName = updated.fullName,
+                university = cleanUni,
+                department = updated.department ?: ""
             )
             _isEditModalOpen.value = false
         }

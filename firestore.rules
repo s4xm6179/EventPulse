@@ -41,7 +41,7 @@ service cloud.firestore {
       allow update: if (
         isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'fullName', 'photoUrl', 'universityName', 'department', 'role', 'updatedAt'
+            'fullName', 'photoUrl', 'universityId', 'universityName', 'department', 'role', 'updatedAt'
            ])
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() > 0
