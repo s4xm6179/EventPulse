@@ -197,7 +197,8 @@ class EventRepositoryFirebaseImpl(
                 )
             }
 
-            val organizerUid = auth.currentUser?.uid ?: user.uid.ifBlank { "user_lpu_student_01" }
+            val organizerUid = auth.currentUser?.uid ?: "user_lpu_student_01"
+            val organizerUniName = event.universityName.ifBlank { "Lovely Professional University" }
 
             val data = hashMapOf(
                 "title" to event.title,
@@ -206,8 +207,7 @@ class EventRepositoryFirebaseImpl(
                 "category" to event.category.name,
                 "organizerId" to organizerUid,
                 "organizerName" to event.organizerName.ifBlank { "Campus Society" },
-                "universityId" to event.universityId.ifBlank { "col_lpu" },
-                "universityName" to event.universityName.ifBlank { "Lovely Professional University" },
+                "universityName" to organizerUniName,
                 "venue" to event.venue,
                 "startTime" to event.startTime,
                 "endTime" to event.endTime,

@@ -93,7 +93,6 @@ service cloud.firestore {
             'price', 'requirements', 'rules', 'customFormFields', 'updatedAt'
            ])
         && request.resource.data.organizerId == resource.data.organizerId
-        && request.resource.data.universityId == resource.data.universityId
       ) || isAdmin();
 
       allow delete: if isEventOwner(eventId) || isAdmin();

@@ -516,6 +516,7 @@ fun CreateEventScreen(
 
                     isLoading = true
                     scope.launch {
+                        val organizerUniName = user.universityName.trim().ifBlank { user.primaryCollegeName.trim() }.ifBlank { "Lovely Professional University" }
                         val newEvent = Event(
                             title = title.trim(),
                             category = selectedCategory,
@@ -523,8 +524,8 @@ fun CreateEventScreen(
                             description = description.trim(),
                             posterUrl = posterUrl.ifBlank { "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000" },
                             organizerName = user.fullName.ifBlank { "Campus Society" },
-                            universityId = if (user.primaryCollegeId.isNotBlank()) user.primaryCollegeId else user.universityId,
-                            universityName = if (user.primaryCollegeName.isNotBlank()) user.primaryCollegeName else user.universityName,
+                            universityId = "",
+                            universityName = organizerUniName,
                             capacity = parsedCapacity,
                             price = parsedPrice,
                             startTime = startTimeMillis,
