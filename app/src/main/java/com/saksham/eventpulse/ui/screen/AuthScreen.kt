@@ -1,7 +1,10 @@
 package com.saksham.eventpulse.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +28,8 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,16 +46,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saksham.eventpulse.domain.model.UserRole
 import com.saksham.eventpulse.ui.components.PulseButton
 import com.saksham.eventpulse.ui.components.PulseTextField
+import com.saksham.eventpulse.ui.theme.PrimaryDarkViolet
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import com.saksham.eventpulse.ui.viewmodel.AuthViewModel
 
@@ -60,7 +68,7 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit
 ) {
     val uiState by authViewModel.uiState.collectAsState()
-    var selectedTab by remember { mutableStateOf(0) } // 0: Login, 1: Signup
+    var selectedTab by remember { mutableStateOf(0) } // 0: Sign In, 1: Sign Up
     var isPasswordVisible by remember { mutableStateOf(false) }
 
     Column(
@@ -71,45 +79,71 @@ fun AuthScreen(
             .imePadding()
             .padding(24.dp)
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // App Logo & Header
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Hero App Branding Banner Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryViolet),
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                PrimaryViolet,
+                                PrimaryDarkViolet
+                            )
+                        )
+                    )
+                    .padding(28.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.ElectricBolt,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "EVENT PULSE",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Campus Experience Platform",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ElectricBolt,
+                            contentDescription = "Event Pulse Logo",
+                            tint = PrimaryViolet,
+                            modifier = Modifier.size(42.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "EVENT PULSE",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Campus Experience Platform",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = Color.White.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(36.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // Tabs: Sign In / Sign Up
+        // Segmented Control Tabs: Sign In / Sign Up
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -126,7 +160,7 @@ fun AuthScreen(
                 text = {
                     Text(
                         text = "Sign In",
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium
                         )
                     )
@@ -143,7 +177,7 @@ fun AuthScreen(
                 text = {
                     Text(
                         text = "Sign Up",
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium
                         )
                     )
@@ -151,16 +185,20 @@ fun AuthScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Error message banner
-        AnimatedVisibility(visible = uiState.errorMessage != null) {
+        AnimatedVisibility(
+            visible = uiState.errorMessage != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
             uiState.errorMessage?.let { msg ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 16.dp)
-                        .clip(MaterialTheme.shapes.medium)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(14.dp)
                 ) {
@@ -181,7 +219,7 @@ fun AuthScreen(
                 label = "Full Name",
                 placeholder = "e.g. Alex Morgan",
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.Person, contentDescription = null)
+                    Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = PrimaryViolet)
                 }
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -192,7 +230,7 @@ fun AuthScreen(
                 label = "University / College",
                 placeholder = "e.g. Lovely Professional University, Stanford, MIT",
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.School, contentDescription = null)
+                    Icon(imageVector = Icons.Default.School, contentDescription = null, tint = PrimaryViolet)
                 }
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -203,12 +241,14 @@ fun AuthScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = uiState.role == UserRole.STUDENT,
                     onClick = { authViewModel.onRoleChange(UserRole.STUDENT) },
-                    label = { Text("Student") },
-                    modifier = Modifier.padding(end = 8.dp)
+                    label = { Text("Student") }
                 )
                 FilterChip(
                     selected = uiState.role == UserRole.ORGANIZER,
@@ -225,7 +265,7 @@ fun AuthScreen(
             label = "University Email",
             placeholder = "student@university.edu",
             leadingIcon = {
-                Icon(imageVector = Icons.Default.Email, contentDescription = null)
+                Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = PrimaryViolet)
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
@@ -238,13 +278,14 @@ fun AuthScreen(
             label = "Password",
             placeholder = "••••••••",
             leadingIcon = {
-                Icon(imageVector = Icons.Default.Lock, contentDescription = null)
+                Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = PrimaryViolet)
             },
             trailingIcon = {
                 IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                     Icon(
                         imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = "Toggle password visibility"
+                        contentDescription = "Toggle password visibility",
+                        tint = PrimaryViolet
                     )
                 }
             },
@@ -252,10 +293,10 @@ fun AuthScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         PulseButton(
-            text = if (selectedTab == 0) "Sign In" else "Create Account",
+            text = if (selectedTab == 0) "Sign In 🚀" else "Create Account 🚀",
             isLoading = uiState.isLoading,
             onClick = {
                 if (selectedTab == 0) {
@@ -266,6 +307,6 @@ fun AuthScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
     }
 }
