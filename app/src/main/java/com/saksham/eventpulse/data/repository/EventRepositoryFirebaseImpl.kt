@@ -37,30 +37,30 @@ class EventRepositoryFirebaseImpl(
         val s2 = c2?.trim()?.lowercase().orEmpty()
         if (s1.isBlank() || s2.isBlank()) return false
         if (s1 == s2) return true
-        if (s1.contains(s2) || s2.contains(s1)) return true
 
-        fun normalize(s: String): String {
+        fun getCoreName(s: String): String {
             return s.replace("col_", "")
                 .replace("_", " ")
-                .replace("university", "")
-                .replace("college", "")
-                .replace("institute of technology", "")
+                .replace("-", " ")
                 .trim()
         }
 
-        val clean1 = normalize(s1)
-        val clean2 = normalize(s2)
-        if (clean1.isNotBlank() && clean2.isNotBlank()) {
-            if (clean1 == clean2 || clean1.contains(clean2) || clean2.contains(clean1)) return true
+        val core1 = getCoreName(s1)
+        val core2 = getCoreName(s2)
+
+        if (core1 == core2) return true
+
+        val isLpu1 = core1 == "col_lpu" || core1 == "lpu" || core1.contains("lovely professional")
+        val isLpu2 = core2 == "col_lpu" || core2 == "lpu" || core2.contains("lovely professional")
+        if (isLpu1 || isLpu2) return isLpu1 && isLpu2
+
+        val isIitb1 = core1 == "col_iit_bombay" || core1 == "iitb" || core1.contains("iit bombay")
+        val isIitb2 = core2 == "col_iit_bombay" || core2 == "iitb" || core2.contains("iit bombay")
+        if (isIitb1 || isIitb2) return isIitb1 && isIitb2
+
+        if (core1.length >= 5 && core2.length >= 5) {
+            if (core1.contains(core2) || core2.contains(core1)) return true
         }
-
-        val isLpu1 = s1 == "col_lpu" || s1 == "lpu" || s1.contains("lovely professional university")
-        val isLpu2 = s2 == "col_lpu" || s2 == "lpu" || s2.contains("lovely professional university")
-        if (isLpu1 && isLpu2) return true
-
-        val isIitb1 = s1 == "col_iit_bombay" || s1 == "iitb" || s1.contains("iit bombay") || s1.contains("iitb")
-        val isIitb2 = s2 == "col_iit_bombay" || s2 == "iitb" || s2.contains("iit bombay") || s2.contains("iitb")
-        if (isIitb1 && isIitb2) return true
 
         return false
     }
