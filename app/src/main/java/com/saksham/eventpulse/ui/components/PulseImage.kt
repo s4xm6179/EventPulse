@@ -49,7 +49,20 @@ fun PulseImage(
                             "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
                         }
                     }
-                    s.startsWith("content://") || s.startsWith("file://") -> Uri.parse(s)
+                    s.startsWith("content://") || s.startsWith("file://") -> {
+                        try {
+                            val uri = Uri.parse(s)
+                            val stream = context.contentResolver.openInputStream(uri)
+                            if (stream != null) {
+                                stream.close()
+                                uri
+                            } else {
+                                "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
+                            }
+                        } catch (_: Exception) {
+                            "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
+                        }
+                    }
                     else -> s
                 }
             }

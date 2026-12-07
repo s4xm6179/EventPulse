@@ -14,22 +14,46 @@ object ImageStorageUploader {
     suspend fun processAndUploadImage(context: Context, imageUriOrUrl: String, storagePath: String): String {
         val clean = imageUriOrUrl.trim()
         if (clean.isBlank()) return ""
-        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+        // If already a public web HTTP/HTTPS URL (not data:image), return directly
+        if ((clean.startsWith("http://") || clean.startsWith("https://")) && !clean.contains("data:image")) {
             return clean
         }
 
         return try {
-            val uri = Uri.parse(clean)
-            val compressedBytes = compressUriToBytes(context, uri) ?: return clean
+            val bytesToUpload: ByteArray? = when {
+                clean.startsWith("data:image") -> {
+                    try {
+                        val base64Data = clean.substringAfter(",")
+                        Base64.decode(base64Data, Base64.DEFAULT)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                clean.startsWith("content://") || clean.startsWith("file://") -> {
+                    val uri = Uri.parse(clean)
+                    compressUriToBytes(context, uri)
+                }
+                else -> null
+            }
 
+            if (bytesToUpload == null || bytesToUpload.isEmpty()) {
+                return clean
+            }
+
+            // Attempt Firebase Storage Upload first to obtain a clean, public HTTPS URL accessible on all devices
             try {
                 val storageRef = FirebaseStorage.getInstance().reference.child(storagePath)
-                storageRef.putBytes(compressedBytes).await()
+                storageRef.putBytes(bytesToUpload).await()
                 val downloadUrl = storageRef.downloadUrl.await()
                 downloadUrl.toString()
             } catch (_: Exception) {
-                val base64 = Base64.encodeToString(compressedBytes, Base64.NO_WRAP)
-                "data:image/jpeg;base64,$base64"
+                // Fallback for offline dev mode or uninitialized Storage bucket: Encode compressed bytes (~80KB) into Base64 data URI
+                if (clean.startsWith("data:image")) {
+                    clean
+                } else {
+                    val base64 = Base64.encodeToString(bytesToUpload, Base64.NO_WRAP)
+                    "data:image/jpeg;base64,$base64"
+                }
             }
         } catch (_: Exception) {
             clean
