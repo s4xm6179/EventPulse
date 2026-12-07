@@ -23,14 +23,17 @@ class EventPulseApplication : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         val safeOkHttpClient = OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
             .addInterceptor(Interceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; Mobile) Gecko/120.0 Firefox/120.0")
+                    .build()
                 try {
-                    chain.proceed(chain.request())
+                    chain.proceed(request)
                 } catch (e: IOException) {
                     throw e
                 } catch (e: Throwable) {
-                    // Wrap any GaiException, SecurityException, ErrnoException, etc. into IOException
-                    // so OkHttp's Dispatcher thread catches it safely without crashing the process.
                     throw IOException("Safe image load failure: ${e.localizedMessage}", e)
                 }
             })

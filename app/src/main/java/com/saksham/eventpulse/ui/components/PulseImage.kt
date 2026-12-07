@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.saksham.eventpulse.ui.theme.PrimaryViolet
 import com.saksham.eventpulse.ui.theme.SecondaryBlue
@@ -42,7 +42,7 @@ fun PulseImage(
                     s.isBlank() -> "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1000"
                     s.startsWith("data:image") -> {
                         try {
-                            val base64Data = s.substringAfter(",")
+                            val base64Data = s.substringAfter(",").trim()
                             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
                             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         } catch (_: Exception) {
@@ -77,46 +77,10 @@ fun PulseImage(
             .build()
     }
 
-    SubcomposeAsyncImage(
+    AsyncImage(
         model = imageRequest,
         contentDescription = contentDescription,
         contentScale = contentScale,
-        modifier = modifier,
-        loading = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                PrimaryViolet.copy(alpha = 0.3f),
-                                SecondaryBlue.copy(alpha = 0.3f)
-                            )
-                        )
-                    )
-            )
-        },
-        error = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                PrimaryViolet.copy(alpha = 0.4f),
-                                SecondaryBlue.copy(alpha = 0.4f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Image,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-        }
+        modifier = modifier
     )
 }
