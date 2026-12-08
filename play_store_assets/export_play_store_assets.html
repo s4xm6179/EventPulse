@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>EventPulse - Play Store Graphic Assets Generator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0F0826;
+      color: #FFFFFF;
+      margin: 0;
+      padding: 30px;
+    }
+    h1 {
+      color: #00F2FE;
+      margin-bottom: 5px;
+    }
+    p.subtitle {
+      color: #A0AEC0;
+      margin-top: 0;
+      margin-bottom: 30px;
+    }
+    .section {
+      background: #1F1338;
+      border: 1px solid #3B1C71;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 35px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .btn {
+      background: linear-gradient(90deg, #7F56D9, #6D4AFF);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: bold;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-top: 15px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(109, 74, 255, 0.5);
+    }
+    .asset-container {
+      margin-top: 15px;
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px stroke #3B1C71;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🚀 EventPulse - Google Play Store Graphic Assets</h1>
+  <p class="subtitle">Official 1024x500 Feature Banner &amp; 512x512 High-Resolution App Icon matching EventPulse's Dark Violet &amp; Cyan Pulse Theme.</p>
+
+  <div class="section">
+    <h2>1. Google Play Feature Graphic Banner (1024 x 500 px)</h2>
+    <p>Displays at the top of your Google Play Store app listing.</p>
+    <div class="asset-container">
+      <img id="featureGraphicImg" src="feature_graphic_1024x500.svg" alt="Feature Graphic 1024x500" width="1024" height="500">
+    </div>
+    <br>
+    <button class="btn" onclick="downloadPng('featureGraphicImg', 'eventpulse_feature_graphic_1024x500.png', 1024, 500)">
+      📥 Download Feature Graphic PNG (1024x500)
+    </button>
+  </div>
+
+  <div class="section">
+    <h2>2. Google Play Store High-Res App Icon (512 x 512 px)</h2>
+    <p>Official 512x512 store listing icon with calendar base and glowing cyan pulse line.</p>
+    <div class="asset-container">
+      <img id="appIconImg" src="app_icon_512x512.svg" alt="App Icon 512x512" width="256" height="256">
+    </div>
+    <br>
+    <button class="btn" onclick="downloadPng('appIconImg', 'eventpulse_app_icon_512x512.png', 512, 512)">
+      📥 Download App Icon PNG (512x512)
+    </button>
+  </div>
+
+  <script>
+    function downloadPng(imgId, filename, width, height) {
+      const img = document.getElementById(imgId);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      const tempImg = new Image();
+      tempImg.crossOrigin = 'anonymous';
+      tempImg.src = img.src;
+      tempImg.onload = function() {
+        ctx.drawImage(tempImg, 0, 0, width, height);
+        const a = document.createElement('a');
+        a.download = filename;
+        a.toDataURL();
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      };
+    }
+  </script>
+
+</body>
+</html>
